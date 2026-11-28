@@ -19,6 +19,34 @@ SmartCaisse permet de gérer les bénéficiaires, de calculer la part prise en c
 
 ## Lancer le projet
 
+### Démarrage en une commande (recommandé)
+
+```powershell
+# Depuis la racine du dépôt SmartCaisse/ (Windows / PowerShell)
+
+# 1. Configuration initiale — une seule fois
+Copy-Item .env.example .env
+
+# 2. Tout démarrer d'un seul coup
+.\dev.ps1
+
+# 3. Tout arrêter / redémarrer
+.\dev.ps1 -Stop
+.\dev.ps1 -Restart
+```
+
+`dev.ps1` enchaîne automatiquement : vérification du `.env` (une clé `AGENT_API_KEY` de développement est générée si elle est vide), `docker compose up -d`, attente du healthcheck PostgreSQL, `uv sync`, `alembic upgrade head`, seed si la base est neuve, puis ouvre trois fenêtres : backend, frontend et agent biométrique (mode `mock` par défaut).
+
+| Service | Adresse |
+|---|---|
+| Interface React | `http://localhost:5173` |
+| API FastAPI / Swagger | `http://localhost:8000` · `http://localhost:8000/docs` |
+| Agent biométrique | WebSocket `ws://localhost:8000/agent/ws` |
+
+Pour utiliser le lecteur physique, passer `FINGERPRINT_MODE=real` dans le `.env` racine avant de lancer `.\dev.ps1` (voir [server/README.md](./server/README.md)).
+
+### Installation détaillée (pas à pas)
+
 Chaque bloc ci-dessous précise le dossier depuis lequel exécuter les commandes. Les chemins partent de la racine du dépôt `SmartCaisse/`.
 
 ### 1. Configuration — depuis la racine du dépôt
@@ -59,16 +87,23 @@ pnpm dev
 
 Application : `http://localhost:5173`
 
-### 5. Agent biométrique — depuis le dossier `server/` (Windows uniquement, troisième terminal)
+### 5. Agent biométrique — depuis le dossier `server/` (troisième terminal)
+
+Le mode `mock` ne demande ni lecteur ni DLL et fonctionne sur tous les systèmes.
+Le mode `real` (lecteur Suprema BioMini 2) nécessite Windows et un Python 32 bits.
 
 ```bash
 cd server
-uv python install cpython-3.12-windows-x86
 uv sync
-uv run python src/agent.py
+
+# Mode mock (par défaut) : aucun matériel requis
+uv run python src/ws_agent.py
 ```
 
-Pour tester le lecteur seul : `uv run python src/test.py` depuis `server/`.
+Pour utiliser le lecteur physique, définir `FINGERPRINT_MODE=real` dans le `.env`
+racine et installer le Python 32 bits : `uv python install cpython-3.12-windows-x86`.
+
+Pour tester le lecteur seul : `uv run python src/references/test.py` depuis `server/`.
 
 La configuration détaillée, les tests et les autres commandes sont décrits dans la documentation dédiée :
 
@@ -78,15 +113,17 @@ La configuration détaillée, les tests et les autres commandes sont décrits da
 
 ## Structure
 
-La structure de chaque partie est maintenue dans son propre README :
+La structure détaillée de chaque application est maintenue dans son propre README :
 
 - [Structure du backend](./backend/README.md#structure-du-projet)
 - [Structure du frontend](./frontend/README.md#structure-du-projet)
+- [Structure de l'agent biométrique](./server/README.md#2-repository-layout)
 
 ## Documentation
 
 - [Backend](./backend/README.md) — installation, authentification, administration des bénéficiaires, parcours caissier et rapports.
 - [Frontend](./frontend/README.md) — installation, dépendances, connexion de test et structure.
+- [Agent biométrique](./server/README.md) — modes mock/réel, configuration, protocole WebSocket et dépannage.
 
 ## Contribuer
 

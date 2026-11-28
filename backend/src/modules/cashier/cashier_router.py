@@ -4,6 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...db.session import get_session
+from ..agent import agent_service
+from ..agent.agent_operations import (
+    AgentOperationConflictError,
+    AgentUnavailableError,
+)
 from ..auth.auth_deps import get_current_account_id, require_cashier
 from . import cashier_service
 from .cashier_schemas import (
@@ -81,6 +86,18 @@ async def perform_transaction(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         ) from exc
     except cashier_service.EnrollmentConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    except AgentUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+    except AgentOperationConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    except agent_service.AgentReferenceMissingError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         ) from exc

@@ -143,6 +143,35 @@ describe('admin/api', () => {
     });
   });
 
+  it('laisse le backend générer le matricule quand il est absent', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'token-123');
+    fetch.mockResolvedValueOnce(
+      json({
+        id: 10,
+        first_name: 'Jane',
+        last_name: 'Doe',
+        matricule: 'SIAT-010',
+        profession: 'Teacher',
+        situation: 'permanent',
+        is_active: true,
+      })
+    );
+
+    await creerBeneficiaire({
+      nom: ' Doe ',
+      prenom: ' Jane ',
+      profession: ' Teacher ',
+      situation: 'permanent',
+    });
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      first_name: 'Jane',
+      last_name: 'Doe',
+      profession: 'Teacher',
+      situation: 'permanent',
+    });
+  });
+
   it('expose le détail d’erreur du backend', async () => {
     sessionStorage.setItem(TOKEN_KEY, 'token-123');
     fetch.mockResolvedValueOnce(

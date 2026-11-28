@@ -1,4 +1,4 @@
-"""Routes HTTP pour l'annulation des transactions (caissier)."""
+"""Routes HTTP pour l'annulation et le suivi des transactions (caissier)."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +15,23 @@ router = APIRouter(
 )
 
 
+@router.get("/{transaction_id}", response_model=TransactionResponse)
+async def get_transaction(
+    transaction_id: int,
+    cashier_id: int = Depends(get_current_account_id),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> TransactionResponse:
+    """Renvoie l'état d'une transaction pour suivre la vérification biométrique."""
+    try:
+        return await cashier_service.get_transaction(
+            session, cashier_id, transaction_id
+        )
+    except cashier_service.PurchaseOrderNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
 @router.post("/{transaction_id}/cancel", response_model=TransactionResponse)
 async def cancel_transaction(
     transaction_id: int,
@@ -22,8 +39,14 @@ async def cancel_transaction(
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> TransactionResponse:
     try:
-        return await cashier_service.cancel_transaction(session, cashier_id, transaction_id)
+        return await cashier_service.cancel_transaction(
+            session, cashier_id, transaction_id
+        )
     except cashier_service.PurchaseOrderNotFoundError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
     except cashier_service.TransactionAlreadyExistsError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc

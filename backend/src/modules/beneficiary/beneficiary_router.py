@@ -4,6 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...db.session import get_session
+from ..agent.agent_operations import (
+    AgentOperationConflictError,
+    AgentUnavailableError,
+)
 from ..auth.auth_deps import require_admin
 from . import beneficiary_service
 from .beneficiary_schemas import (
@@ -32,6 +36,18 @@ async def list_beneficiaries(
 ) -> list[BeneficiaryResponse]:
     """Liste les employés, les plus anciens/récents en premier et filtrés par statut."""
     return await beneficiary_service.list_all(session, sort, is_active)
+
+
+@router.get("/{beneficiary_id}", response_model=BeneficiaryResponse)
+async def get_beneficiary(
+    beneficiary_id: int,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> BeneficiaryResponse:
+    """Renvoie un bénéficiaire, notamment pour suivre un enrôlement."""
+    try:
+        return await beneficiary_service.get(session, beneficiary_id)
+    except beneficiary_service.BeneficiaryNotFoundError as exc:
+        raise _not_found(exc) from exc
 
 
 @router.post(
@@ -97,7 +113,17 @@ async def start_enrollment(
     except beneficiary_service.BeneficiaryNotFoundError as exc:
         raise _not_found(exc) from exc
     except beneficiary_service.EnrollmentConflictError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    except AgentUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+    except AgentOperationConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
 
 
 @router.post("/{beneficiary_id}/cancel-enrollment", response_model=BeneficiaryResponse)

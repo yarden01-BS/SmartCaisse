@@ -43,6 +43,7 @@ class FingerStatus(Enum):
     ENROLLING = "enrolling"
     VALIDATED = "validated"
     CANCELLED = "cancelled"
+    FAILED = "failed"
 
 
 # Tables

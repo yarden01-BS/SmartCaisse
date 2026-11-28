@@ -160,15 +160,18 @@ export async function creerBeneficiaire({
   profession,
   situation,
 }) {
+  const matriculeNormalise = matricule
+    ? String(matricule).trim().toUpperCase().replace(/\s+/g, '')
+    : undefined;
   return formaterBeneficiaire(
     await apiRequest('/beneficiaries', {
       method: 'POST',
       authenticated: true,
       body: {
-        matricule: matricule.trim().toUpperCase().replace(/\s+/g, ''),
-        first_name: prenom.trim(),
-        last_name: nom.trim(),
-        profession: profession.trim(),
+        ...(matriculeNormalise ? { matricule: matriculeNormalise } : {}),
+        first_name: String(prenom || '').trim(),
+        last_name: String(nom || '').trim(),
+        profession: String(profession || '').trim(),
         situation,
       },
     })

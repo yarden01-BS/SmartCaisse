@@ -3,9 +3,6 @@
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from datetime import UTC, datetime, timedelta
-
-from ...core.config import settings
 from ...db.models import (
     Account,
     Beneficiary,
@@ -13,6 +10,7 @@ from ...db.models import (
     PurchaseOrder,
     Transaction,
 )
+from ..agent import agent_service
 from .beneficiary_repo import BeneficiaryRepository
 from .beneficiary_schemas import (
     BeneficiaryCreate,
@@ -142,7 +140,9 @@ async def _has_enrolling_resource(
     if result.scalars().first() is not None:
         return True
 
-    stmt = select(Transaction.id).where(Transaction.finger_status == FingerStatus.ENROLLING)
+    stmt = select(Transaction.id).where(
+        Transaction.finger_status == FingerStatus.ENROLLING
+    )
     if exclude_transaction_id is not None:
         stmt = stmt.where(Transaction.id != exclude_transaction_id)
     result = await session.execute(stmt)
@@ -155,13 +155,10 @@ async def start_enrollment(
     beneficiary = await BeneficiaryRepository(session).get_by_id(beneficiary_id)
     if beneficiary is None:
         raise BeneficiaryNotFoundError(f"Beneficiary {beneficiary_id} not found")
+    await agent_service.cleanup_expired_operations(session)
     if await _has_enrolling_resource(session, exclude_beneficiary_id=beneficiary_id):
         raise EnrollmentConflictError("Another resource is already enrolling")
-    beneficiary.finger_status = FingerStatus.ENROLLING
-    beneficiary.enroll_expires_at = datetime.now(UTC) + timedelta(
-        minutes=settings.ENROLL_EXPIRES_MINUTES
-    )
-    await session.flush()
+    await agent_service.start_enrollment(session, beneficiary)
     return _to_response(beneficiary)
 
 
@@ -171,6 +168,7 @@ async def cancel_enrollment(
     beneficiary = await BeneficiaryRepository(session).get_by_id(beneficiary_id)
     if beneficiary is None:
         raise BeneficiaryNotFoundError(f"Beneficiary {beneficiary_id} not found")
+    await agent_service.cancel_operation("beneficiary", beneficiary_id)
     beneficiary.finger_status = FingerStatus.FINGER_PENDING
     beneficiary.enroll_expires_at = None
     await session.flush()

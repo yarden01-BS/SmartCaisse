@@ -4,12 +4,12 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from datetime import timedelta
 
 from ...core.config import settings
 from ...db.models import FingerStatus, PurchaseOrder, Transaction
+from ..agent import agent_service
 from .cashier_repo import (
     CashierBeneficiaryRepository,
     CashierOrderRepository,
@@ -165,6 +165,7 @@ async def perform_transaction(
 
         from ...db.models import Beneficiary
 
+        await agent_service.cleanup_expired_operations(session)
         enrolling_beneficiary = await session.execute(
             select(Beneficiary.id).where(
                 Beneficiary.finger_status == FingerStatus.ENROLLING
@@ -192,6 +193,8 @@ async def perform_transaction(
         created_at=now,
     )
     saved = await transactions.add(transaction)
+    if hasattr(session, "execute"):
+        await agent_service.start_verification(session, saved)
     return _to_transaction_response(saved, order)
 
 
@@ -215,17 +218,10 @@ def _to_transaction_response(
 async def cancel_transaction(
     session: AsyncSession, cashier_id: int, transaction_id: int
 ) -> TransactionResponse:
-    from sqlalchemy import select
-
-    from ...db.models import PurchaseOrder
-
-    transaction = await CashierTransactionRepository(session).get_by_id(transaction_id) if hasattr(CashierTransactionRepository(session), "get_by_id") else None
-    # fallback manual
-    if transaction is None:
-        result = await session.execute(
-            select(Transaction).where(Transaction.id == transaction_id)
-        )
-        transaction = result.scalars().first()
+    result = await session.execute(
+        select(Transaction).where(Transaction.id == transaction_id)
+    )
+    transaction = result.scalars().first()
     if transaction is None:
         raise PurchaseOrderNotFoundError(f"Transaction {transaction_id} not found")
     po_result = await session.execute(
@@ -236,9 +232,30 @@ async def cancel_transaction(
         raise PurchaseOrderNotFoundError(f"Transaction {transaction_id} not found")
     if transaction.finger_status != FingerStatus.ENROLLING:
         raise TransactionAlreadyExistsError("Transaction is not enrolling")
+    await agent_service.cancel_operation("transaction", transaction_id)
     transaction.finger_status = FingerStatus.CANCELLED
     transaction.enroll_expires_at = None
     await session.flush()
+    return _to_transaction_response(transaction, order)
+
+
+async def get_transaction(
+    session: AsyncSession, cashier_id: int, transaction_id: int
+) -> TransactionResponse:
+    """Renvoie une transaction du caissier connecté (suivi de vérification)."""
+    result = await session.execute(
+        select(Transaction).where(Transaction.id == transaction_id)
+    )
+    transaction = result.scalars().first()
+    if transaction is None:
+        raise PurchaseOrderNotFoundError(f"Transaction {transaction_id} not found")
+
+    result = await session.execute(
+        select(PurchaseOrder).where(PurchaseOrder.id == transaction.purchase_order_id)
+    )
+    order = result.scalars().first()
+    if order is None or order.account_id != cashier_id:
+        raise PurchaseOrderNotFoundError(f"Transaction {transaction_id} not found")
     return _to_transaction_response(transaction, order)
 
 
