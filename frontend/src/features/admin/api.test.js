@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  annulerEnrolementBeneficiaire,
   creerBeneficiaire,
   creerCompte,
+  demarrerEnrolementBeneficiaire,
+  getBeneficiaire,
   getComptes,
   loginAdmin,
   restoreAdminSession,
@@ -119,7 +122,7 @@ describe('admin/api', () => {
         id: 9,
         first_name: 'Jane',
         last_name: 'Doe',
-        matricule: 'SIAT-009',
+        matricule: 'SA7209',
         profession: 'Teacher',
         situation: 'permanent',
         is_active: true,
@@ -127,7 +130,7 @@ describe('admin/api', () => {
     );
 
     await creerBeneficiaire({
-      matricule: ' siat- 009 ',
+      matricule: ' sa7209 ',
       nom: ' Doe ',
       prenom: ' Jane ',
       profession: ' Teacher ',
@@ -135,7 +138,7 @@ describe('admin/api', () => {
     });
 
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
-      matricule: 'SIAT-009',
+      matricule: 'SA7209',
       first_name: 'Jane',
       last_name: 'Doe',
       profession: 'Teacher',
@@ -143,33 +146,52 @@ describe('admin/api', () => {
     });
   });
 
-  it('laisse le backend générer le matricule quand il est absent', async () => {
+  it('refuse un matricule absent ou invalide avant d’appeler l’API', async () => {
     sessionStorage.setItem(TOKEN_KEY, 'token-123');
-    fetch.mockResolvedValueOnce(
-      json({
-        id: 10,
-        first_name: 'Jane',
-        last_name: 'Doe',
-        matricule: 'SIAT-010',
-        profession: 'Teacher',
-        situation: 'permanent',
-        is_active: true,
-      })
-    );
-
-    await creerBeneficiaire({
-      nom: ' Doe ',
-      prenom: ' Jane ',
-      profession: ' Teacher ',
-      situation: 'permanent',
-    });
-
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
-      first_name: 'Jane',
-      last_name: 'Doe',
+    const valeurs = {
+      nom: 'Doe',
+      prenom: 'Jane',
       profession: 'Teacher',
       situation: 'permanent',
-    });
+    };
+
+    await expect(creerBeneficiaire(valeurs)).rejects.toThrow('format AA1234');
+    await expect(
+      creerBeneficiaire({ ...valeurs, matricule: 'SIAT-010' })
+    ).rejects.toThrow('format AA1234');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('démarre et suit l’enrôlement biométrique d’un bénéficiaire', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'token-123');
+    const beneficiaire = {
+      id: 12,
+      first_name: 'Jane',
+      last_name: 'Doe',
+      matricule: 'SIAT-012',
+      profession: 'Teacher',
+      situation: 'permanent',
+      is_active: true,
+      finger_status: 'enrolling',
+    };
+    fetch
+      .mockResolvedValueOnce(json(beneficiaire))
+      .mockResolvedValueOnce(json({ ...beneficiaire, finger_status: 'validated' }))
+      .mockResolvedValueOnce(json({ ...beneficiaire, finger_status: 'finger_pending' }));
+
+    const demarre = await demarrerEnrolementBeneficiaire(12);
+    const suivi = await getBeneficiaire(12);
+    const annule = await annulerEnrolementBeneficiaire(12);
+
+    expect(demarre.fingerStatus).toBe('enrolling');
+    expect(suivi.fingerStatus).toBe('validated');
+    expect(annule.fingerStatus).toBe('finger_pending');
+    expect(fetch.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
+      ['http://localhost:8000/beneficiaries/12/start-enrollment', 'POST'],
+      ['http://localhost:8000/beneficiaries/12', 'GET'],
+      ['http://localhost:8000/beneficiaries/12/cancel-enrollment', 'POST'],
+    ]);
+    expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
   });
 
   it('expose le détail d’erreur du backend', async () => {

@@ -34,7 +34,6 @@ from .agent_protocol import AgentError, AgentResult
 
 logger = logging.getLogger(__name__)
 
-MAX_ATTEMPTS = 3
 OPERATION_TIMEOUT_SECONDS = settings.ENROLL_EXPIRES_MINUTES * 60
 RESULT_RETRY_ATTEMPTS = 40
 RESULT_RETRY_DELAY_SECONDS = 0.05
@@ -267,9 +266,8 @@ async def apply_result(
         transaction.enroll_expires_at = None
     elif result.status == "no_match":
         transaction.verification_attempts += 1
-        if transaction.verification_attempts >= MAX_ATTEMPTS:
-            transaction.finger_status = FingerStatus.CANCELLED
-            transaction.enroll_expires_at = None
+        transaction.finger_status = FingerStatus.FAILED
+        transaction.enroll_expires_at = None
     else:
         transaction.finger_status = FingerStatus.FAILED
         transaction.enroll_expires_at = None

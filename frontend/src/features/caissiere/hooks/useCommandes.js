@@ -27,17 +27,24 @@ export default function useCommandes(actif = false) {
     if (actif) recharger();
   }, [actif, recharger]);
 
+  const preparerCommande = async ({ client, prixTotal }) =>
+    creerBon({ beneficiaryId: client.id, amount: prixTotal });
+
+  const verifierCommande = async (orderId) => payerBon(orderId);
+
   const ajouterCommande = async ({ client, prixTotal }) => {
-    const order = await creerBon({
-      beneficiaryId: client.id,
-      amount: prixTotal,
-    });
-    await payerBon(order.id);
-    const bons = await recharger();
-    const bon = bons.find((item) => item.id === order.id);
-    if (!bon) throw new Error('Bon enregistré mais introuvable dans la liste.');
-    return bon;
+    const order = await preparerCommande({ client, prixTotal });
+    const transaction = await verifierCommande(order.id);
+    return { order, transaction };
   };
 
-  return { commandes, chargement, erreur, recharger, ajouterCommande };
+  return {
+    commandes,
+    chargement,
+    erreur,
+    recharger,
+    preparerCommande,
+    verifierCommande,
+    ajouterCommande,
+  };
 }

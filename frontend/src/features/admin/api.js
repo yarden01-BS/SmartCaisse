@@ -80,6 +80,7 @@ function formaterBeneficiaire(beneficiaire) {
     profession: beneficiaire.profession,
     situation: beneficiaire.situation,
     isActive: beneficiaire.is_active,
+    fingerStatus: beneficiaire.finger_status,
     createdAt: beneficiaire.created_at,
   };
 }
@@ -153,6 +154,30 @@ export async function getBeneficiaires() {
   return beneficiaires.map(formaterBeneficiaire);
 }
 
+export async function getBeneficiaire(id) {
+  return formaterBeneficiaire(
+    await apiRequest(`/beneficiaries/${id}`, { authenticated: true })
+  );
+}
+
+export async function demarrerEnrolementBeneficiaire(id) {
+  return formaterBeneficiaire(
+    await apiRequest(`/beneficiaries/${id}/start-enrollment`, {
+      method: 'POST',
+      authenticated: true,
+    })
+  );
+}
+
+export async function annulerEnrolementBeneficiaire(id) {
+  return formaterBeneficiaire(
+    await apiRequest(`/beneficiaries/${id}/cancel-enrollment`, {
+      method: 'POST',
+      authenticated: true,
+    })
+  );
+}
+
 export async function creerBeneficiaire({
   matricule,
   nom,
@@ -160,15 +185,19 @@ export async function creerBeneficiaire({
   profession,
   situation,
 }) {
-  const matriculeNormalise = matricule
-    ? String(matricule).trim().toUpperCase().replace(/\s+/g, '')
-    : undefined;
+  const matriculeNormalise = String(matricule || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '');
+  if (!/^[A-Z]{2}\d{4}$/.test(matriculeNormalise)) {
+    throw new Error('Le matricule doit être au format AA1234 (ex. SA7206).');
+  }
   return formaterBeneficiaire(
     await apiRequest('/beneficiaries', {
       method: 'POST',
       authenticated: true,
       body: {
-        ...(matriculeNormalise ? { matricule: matriculeNormalise } : {}),
+        matricule: matriculeNormalise,
         first_name: String(prenom || '').trim(),
         last_name: String(nom || '').trim(),
         profession: String(profession || '').trim(),

@@ -73,10 +73,12 @@ function Start-DevServices {
     & $docker.Source compose -f $compose up -d
     if ($LASTEXITCODE -ne 0) { throw 'Impossible de démarrer PostgreSQL (docker compose up -d).' }
 
-    Write-Host '[db] Attente du healthcheck...' -ForegroundColor Cyan
+           Write-Host '[db] Attente du healthcheck...' -ForegroundColor Cyan
     $deadline = (Get-Date).AddSeconds(60)
     do {
-        & $docker.Source compose -f $compose exec -T db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 2>$null | Out-Null
+        $ErrorActionPreference = 'Continue'
+        & $docker.Source compose -f $compose exec -T db pg_isready -U postgres 2>$null | Out-Null
+        $ErrorActionPreference = 'Stop'
         $ready = $LASTEXITCODE -eq 0
         if (-not $ready -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
     } until ($ready -or (Get-Date) -ge $deadline)

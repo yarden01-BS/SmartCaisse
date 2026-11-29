@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Building2, CheckCircle2, Fingerprint, Save } from 'lucide-react';
+import { Building2, CheckCircle2, Fingerprint, Hash, Save } from 'lucide-react';
 
 export default function BeneficiaireForm({ beneficiaire, onSoumettre, onAnnuler }) {
   const estModification = Boolean(beneficiaire);
 
   const [form, setForm] = useState({
+    matricule: beneficiaire?.matricule ?? '',
     nom: beneficiaire?.nom ?? '',
     prenom: beneficiaire?.prenom ?? '',
     profession: beneficiaire?.profession ?? '',
@@ -30,10 +31,36 @@ export default function BeneficiaireForm({ beneficiaire, onSoumettre, onAnnuler 
       <p className="text-xs text-slate-400 mb-6">
         {estModification
           ? "Mettez à jour l'identité ou le service du bénéficiaire"
-          : "Renseignez l'identité du bénéficiaire ; le matricule est généré automatiquement"}
+          : "Renseignez l'identité et le matricule du bénéficiaire (ex. SA7206)"}
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        {!estModification && (
+          <div>
+            <label className="block text-slate-400 mb-1" htmlFor="matricule">
+              Matricule
+            </label>
+            <div className="relative">
+              <Hash className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+              <input
+                id="matricule"
+                type="text"
+                placeholder="Ex: SA7206"
+                value={form.matricule}
+                onChange={maj('matricule')}
+                required
+                pattern="[A-Za-z]{2}[0-9]{4}"
+                maxLength={6}
+                title="2 lettres suivies de 4 chiffres (ex. SA7206)"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-3 text-white focus:outline-none focus:border-blue-500 text-sm uppercase"
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              2 lettres + 4 chiffres, unique. Exemple : SA7206
+            </p>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-slate-400 mb-1">Nom</label>
@@ -89,9 +116,9 @@ export default function BeneficiaireForm({ beneficiaire, onSoumettre, onAnnuler 
             Authentification par empreinte digitale
           </div>
           <p className="text-xs text-slate-400">
-            L&apos;enrôlement de l&apos;empreinte est effectué par l&apos;agent biométrique
-            local après l&apos;enregistrement du bénéficiaire. Aucune capture faciale
-            n&apos;est utilisée.
+            La capture démarre immédiatement après l&apos;enregistrement : posez le
+            doigt sur le lecteur biométrique quand l&apos;écran vous le demande.
+            Aucune capture faciale n&apos;est utilisée.
           </p>
         </div>
 

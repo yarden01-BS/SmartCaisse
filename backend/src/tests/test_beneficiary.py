@@ -28,7 +28,7 @@ def make_beneficiary(**changes: Any) -> SimpleNamespace:
         "id": 5,
         "first_name": "Jane",
         "last_name": "Doe",
-        "matricule": "SIAT-005",
+        "matricule": "SA7205",
         "profession": "Teacher",
         "situation": Situation.PERMANENT,
         "is_active": True,
@@ -63,7 +63,7 @@ def test_create_requires_admin(client: TestClient) -> None:
     body = {
         "first_name": "Jane",
         "last_name": "Doe",
-        "matricule": "SIAT-005",
+        "matricule": "SA7205",
         "profession": "Teacher",
         "situation": "permanent",
     }
@@ -91,9 +91,80 @@ def test_create_beneficiary(
 
     async def fake_create(session: Any, data: BeneficiaryCreate) -> BeneficiaryResponse:
         received["data"] = data
-        return sample_response(id=6, matricule="SIAT-006")
+        return sample_response(id=6, matricule="SA7206")
 
     monkeypatch.setattr(beneficiary_service, "create", fake_create)
+    response = client.post(
+        "/beneficiaries",
+        headers=auth_headers("admin"),
+        json={
+            "first_name": "Jane",
+            "last_name": "Doe",
+            "matricule": "SA7206",
+            "profession": "Teacher",
+            "situation": "permanent",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["id"] == 6
+    assert response.json()["matricule"] == "SA7206"
+    assert received["data"].first_name == "Jane"
+    assert received["data"].situation is Situation.PERMANENT
+
+
+def test_create_beneficiary_rejects_duplicate_matricule(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_create(session: Any, data: BeneficiaryCreate) -> BeneficiaryResponse:
+        raise beneficiary_service.MatriculeAlreadyExistsError(
+            "Matricule SA7205 is already in use"
+        )
+
+    monkeypatch.setattr(beneficiary_service, "create", fake_create)
+    response = client.post(
+        "/beneficiaries",
+        headers=auth_headers("admin"),
+        json={
+            "first_name": "Jane",
+            "last_name": "Doe",
+            "matricule": "SA7205",
+            "profession": "Teacher",
+            "situation": "permanent",
+        },
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Matricule SA7205 is already in use"
+
+
+def test_create_beneficiary_normalises_le_matricule(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    received: dict[str, Any] = {}
+
+    async def fake_create(session: Any, data: BeneficiaryCreate) -> BeneficiaryResponse:
+        received["data"] = data
+        return sample_response(id=7, matricule="SA7206")
+
+    monkeypatch.setattr(beneficiary_service, "create", fake_create)
+    response = client.post(
+        "/beneficiaries",
+        headers=auth_headers("admin"),
+        json={
+            "first_name": "Jane",
+            "last_name": "Doe",
+            "matricule": " sa7206 ",
+            "profession": "Teacher",
+            "situation": "permanent",
+        },
+    )
+
+    assert response.status_code == 201
+    assert received["data"].matricule == "SA7206"
+
+
+def test_create_beneficiary_rejects_invalid_matricule(client: TestClient) -> None:
     response = client.post(
         "/beneficiaries",
         headers=auth_headers("admin"),
@@ -106,36 +177,7 @@ def test_create_beneficiary(
         },
     )
 
-    assert response.status_code == 201
-    assert response.json()["id"] == 6
-    assert response.json()["matricule"] == "SIAT-006"
-    assert received["data"].first_name == "Jane"
-    assert received["data"].situation is Situation.PERMANENT
-
-
-def test_create_beneficiary_rejects_duplicate_matricule(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    async def fake_create(session: Any, data: BeneficiaryCreate) -> BeneficiaryResponse:
-        raise beneficiary_service.MatriculeAlreadyExistsError(
-            "Matricule SIAT-005 is already in use"
-        )
-
-    monkeypatch.setattr(beneficiary_service, "create", fake_create)
-    response = client.post(
-        "/beneficiaries",
-        headers=auth_headers("admin"),
-        json={
-            "first_name": "Jane",
-            "last_name": "Doe",
-            "matricule": "SIAT-005",
-            "profession": "Teacher",
-            "situation": "permanent",
-        },
-    )
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Matricule SIAT-005 is already in use"
+    assert response.status_code == 422
 
 
 def test_update_beneficiary(
@@ -224,6 +266,58 @@ def test_delete_beneficiary(
     assert appels == [5]
 
 
+def test_delete_beneficiary_with_account_returns_409(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_remove(session: Any, beneficiary_id: int) -> None:
+        raise beneficiary_service.BeneficiaryHasAccountError(
+            "Ce bénéficiaire est associé à un compte et ne peut pas être supprimé."
+        )
+
+    monkeypatch.setattr(beneficiary_service, "remove_cascade", fake_remove)
+    response = client.delete("/beneficiaries/5", headers=auth_headers("admin"))
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "Ce bénéficiaire est associé à un compte et ne peut pas être supprimé."
+    )
+
+
+def test_remove_cascade_refuses_beneficiary_with_account(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeResult:
+        def scalars(self) -> "FakeResult":
+            return self
+
+        def all(self) -> list[int]:
+            return [7]
+
+    class FakeSession:
+        def __init__(self) -> None:
+            self.suppressions: list[Any] = []
+
+        async def execute(self, requete: Any) -> FakeResult:
+            return FakeResult()
+
+        async def delete(self, entite: Any) -> None:
+            self.suppressions.append(entite)
+
+        async def flush(self) -> None:
+            return None
+
+    async def faux_get_by_id(self: Any, beneficiary_id: int) -> Any:
+        return make_beneficiary()
+
+    monkeypatch.setattr(BeneficiaryRepository, "get_by_id", faux_get_by_id)
+    session = FakeSession()
+
+    with pytest.raises(beneficiary_service.BeneficiaryHasAccountError):
+        asyncio.run(beneficiary_service.remove_cascade(cast(AsyncSession, session), 5))
+
+    assert session.suppressions == []
+
+
 def test_delete_beneficiary_requires_admin(client: TestClient) -> None:
     assert client.delete("/beneficiaries/5").status_code == 401
     assert (
@@ -250,7 +344,7 @@ def test_service_create_sets_active(monkeypatch: pytest.MonkeyPatch) -> None:
             BeneficiaryCreate(
                 first_name="Jane",
                 last_name="Doe",
-                matricule="SIAT-006",
+                matricule="SA7206",
                 profession="Teacher",
                 situation=Situation.PERMANENT,
             ),
@@ -259,7 +353,7 @@ def test_service_create_sets_active(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert captured["entity"].is_active is True
     assert captured["entity"].first_name == "Jane"
-    assert captured["entity"].matricule == "SIAT-006"
+    assert captured["entity"].matricule == "SA7206"
     assert result.id == 6
 
 
@@ -278,7 +372,7 @@ def test_service_create_rejects_duplicate_matricule(
                 BeneficiaryCreate(
                     first_name="John",
                     last_name="Doe",
-                    matricule="SIAT-005",
+                    matricule="SA7205",
                     profession="Teacher",
                     situation=Situation.PERMANENT,
                 ),

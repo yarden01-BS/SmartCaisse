@@ -386,17 +386,18 @@ def test_apply_verify_no_match_counts_attempts(
 
     assert outcome is agent_service.ApplyOutcome.APPLIED
     assert transaction.verification_attempts == 1
-    assert transaction.finger_status is FingerStatus.ENROLLING
+    assert transaction.finger_status is FingerStatus.FAILED
+    assert transaction.enroll_expires_at is None
 
 
-def test_apply_verify_exhausts_attempts(
+def test_apply_verify_no_match_fails_immediately(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     transaction = SimpleNamespace(
         id=9,
         finger_status=FingerStatus.ENROLLING,
         enroll_expires_at=None,
-        verification_attempts=agent_service.MAX_ATTEMPTS - 1,
+        verification_attempts=2,
     )
 
     async def fake_transaction(session: Any, transaction_id: int) -> Any:
@@ -413,7 +414,8 @@ def test_apply_verify_exhausts_attempts(
         )
     )
 
-    assert transaction.finger_status is FingerStatus.CANCELLED
+    assert transaction.verification_attempts == 3
+    assert transaction.finger_status is FingerStatus.FAILED
     assert transaction.enroll_expires_at is None
 
 

@@ -51,7 +51,7 @@ export default function useBeneficiaires(notifier, sessionActive = true) {
           'Bénéficiaire enregistré',
           `${nouveau.prenom} ${nouveau.nom} (${nouveau.matricule} • ${nouveau.situation}) a été enregistré.`
         );
-        return true;
+        return nouveau;
       } catch (error) {
         notifier(
           'erreur',
@@ -63,6 +63,12 @@ export default function useBeneficiaires(notifier, sessionActive = true) {
     },
     [notifier]
   );
+
+  const majBeneficiaire = useCallback((beneficiaire) => {
+    setBeneficiaires((prev) =>
+      prev.map((item) => (item.id === beneficiaire.id ? beneficiaire : item))
+    );
+  }, []);
 
   const modifierBeneficiaire = useCallback(
     async (values) => {
@@ -166,6 +172,7 @@ export default function useBeneficiaires(notifier, sessionActive = true) {
     beneficiaires,
     chargement: sessionActive ? chargementApi : false,
     ajouterBeneficiaire,
+    majBeneficiaire,
     modifierBeneficiaire,
     suspendreBeneficiaire: suspendre,
     reactiverBeneficiaire: reactiver,

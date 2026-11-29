@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Edit3,
+  Fingerprint,
   MoreVertical,
   RotateCcw,
   Search,
@@ -14,6 +15,18 @@ function libelleSituation(situation) {
   return situation === 'stagiare' ? 'Stagiaire' : 'Permanent';
 }
 
+const EMPREINTES = {
+  finger_pending: { label: 'Empreinte en attente', classe: 'bg-slate-700/40 border-slate-600 text-slate-300' },
+  enrolling: { label: 'Lecture en cours', classe: 'bg-blue-500/10 border-blue-500/30 text-blue-400' },
+  validated: { label: 'Empreinte validée', classe: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' },
+  failed: { label: 'Empreinte échouée', classe: 'bg-red-500/10 border-red-500/30 text-red-400' },
+  cancelled: { label: 'Enrôlement annulé', classe: 'bg-amber-500/10 border-amber-500/30 text-amber-400' },
+};
+
+function libelleEmpreinte(statut) {
+  return EMPREINTES[statut] || EMPREINTES.finger_pending;
+}
+
 export default function BeneficiairesListe({
   beneficiaires,
   onAjouter,
@@ -21,6 +34,8 @@ export default function BeneficiairesListe({
   onSuspendre,
   onReactiver,
   onSupprimer,
+  onEnroller,
+  onAnnulerEnrolement,
   chargement = false,
 }) {
   const [recherche, setRecherche] = useState('');
@@ -30,8 +45,8 @@ export default function BeneficiairesListe({
   useEffect(() => {
     if (!menuOuvertId) return;
     const fermer = () => setMenuOuvertId(null);
-    document.addEventListener('mousedown', fermer);
-    return () => document.removeEventListener('mousedown', fermer);
+    document.addEventListener('click', fermer);
+    return () => document.removeEventListener('click', fermer);
   }, [menuOuvertId]);
 
   const resultats = useMemo(() => {
@@ -168,6 +183,11 @@ export default function BeneficiairesListe({
                         Suspendu
                       </span>
                     )}
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${libelleEmpreinte(beneficiaire.fingerStatus).classe}`}
+                    >
+                      {libelleEmpreinte(beneficiaire.fingerStatus).label}
+                    </span>
                   </div>
                   <span className="text-[11px] text-slate-400 block">
                     Service : {beneficiaire.profession || '—'}
@@ -198,6 +218,30 @@ export default function BeneficiairesListe({
                       >
                         <Edit3 className="w-3.5 h-3.5 text-blue-400" /> Modifier
                       </button>
+                      {beneficiaire.fingerStatus === 'enrolling' ? (
+                        <button
+                          onClick={() => {
+                            setMenuOuvertId(null);
+                            onAnnulerEnrolement(beneficiaire);
+                          }}
+                          className="w-full px-4 py-2 text-left text-xs text-amber-400 hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5 text-amber-400" /> Annuler l&apos;enrôlement
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setMenuOuvertId(null);
+                            onEnroller(beneficiaire);
+                          }}
+                          className="w-full px-4 py-2 text-left text-xs text-emerald-400 hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                        >
+                          <Fingerprint className="w-3.5 h-3.5 text-emerald-400" />
+                          {beneficiaire.fingerStatus === 'validated'
+                            ? 'Réenrôler'
+                            : 'Enrôler / Réessayer'}
+                        </button>
+                      )}
                       {beneficiaire.isActive ? (
                         <button
                           onClick={() => {

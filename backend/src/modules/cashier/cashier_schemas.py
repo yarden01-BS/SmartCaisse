@@ -48,6 +48,7 @@ class TransactionResponse(BaseModel):
     customer_share: int
     company_share: int
     finger_status: FingerStatus
+    verification_attempts: int
     created_at: datetime
 
 

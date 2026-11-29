@@ -67,6 +67,7 @@ def sample_transaction(**changes: Any) -> SimpleNamespace:
         "company_share": 1000,
         "customer_share": 1500,
         "finger_status": FingerStatus.ENROLLING,
+        "verification_attempts": 0,
         "created_at": ORDER_DATE,
     }
     values.update(changes)
@@ -104,6 +105,7 @@ def sample_order_row(paid: bool = True) -> dict[str, Any]:
         "company_share": 1000,
         "customer_share": 1500,
         "transaction_finger_status": FingerStatus.ENROLLING,
+        "transaction_verification_attempts": 0,
         "transaction_date": ORDER_DATE,
     }
 

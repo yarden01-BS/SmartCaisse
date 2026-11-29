@@ -32,6 +32,10 @@ class EnrollmentConflictError(Exception):
     """Levée lorsqu'une autre ressource est déjà en cours d'enrôlement."""
 
 
+class BeneficiaryHasAccountError(Exception):
+    """Levée lorsqu'on tente de supprimer un bénéficiaire ayant un compte."""
+
+
 def _to_response(beneficiary: Beneficiary) -> BeneficiaryResponse:
     return BeneficiaryResponse.model_validate(beneficiary)
 
@@ -39,13 +43,9 @@ def _to_response(beneficiary: Beneficiary) -> BeneficiaryResponse:
 async def create(session: AsyncSession, data: BeneficiaryCreate) -> BeneficiaryResponse:
     """Crée un nouveau bénéficiaire actif."""
     repository = BeneficiaryRepository(session)
-    matricule = data.matricule.strip().upper() if data.matricule else None
-    if matricule is None:
-        matricule = await repository.next_matricule()
-    elif await repository.get_by_matricule(matricule) is not None:
-        raise MatriculeAlreadyExistsError(
-            f"Matricule {matricule} is already in use"
-        )
+    matricule = data.matricule.strip().upper()
+    if await repository.get_by_matricule(matricule) is not None:
+        raise MatriculeAlreadyExistsError(f"Matricule {matricule} is already in use")
 
     beneficiary = Beneficiary(
         first_name=data.first_name,
@@ -104,6 +104,16 @@ async def remove_cascade(session: AsyncSession, beneficiary_id: int) -> None:
     if beneficiary is None:
         raise BeneficiaryNotFoundError(f"Beneficiary {beneficiary_id} not found")
 
+    comptes = (
+        await session.execute(
+            select(Account.id).where(Account.beneficiary_id == beneficiary_id)
+        )
+    ).scalars().all()
+    if comptes:
+        raise BeneficiaryHasAccountError(
+            "Ce bénéficiaire est associé à un compte et ne peut pas être supprimé."
+        )
+
     commandes = (
         await session.execute(
             select(PurchaseOrder.id).where(
@@ -119,9 +129,6 @@ async def remove_cascade(session: AsyncSession, beneficiary_id: int) -> None:
             delete(PurchaseOrder).where(PurchaseOrder.id.in_(commandes))
         )
 
-    await session.execute(
-        delete(Account).where(Account.beneficiary_id == beneficiary_id)
-    )
     await session.delete(beneficiary)
     await session.flush()
 

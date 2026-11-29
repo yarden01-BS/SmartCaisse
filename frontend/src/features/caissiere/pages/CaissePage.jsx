@@ -1,5 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { login, getBeneficiaires, restoreSession, logout } from '../api';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  login,
+  getBeneficiaires,
+  restoreSession,
+  logout,
+  getTransaction,
+  annulerTransaction,
+} from '../api';
 import useCommandes from '../hooks/useCommandes';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -47,7 +54,9 @@ export default function CaissePage() {
   const [sectionActive, setSectionActive] = useState('commande');
 
   const [personnel, setPersonnel] = useState([]);
-  const { commandes, ajouterCommande } = useCommandes(Boolean(caissiere));
+  const { commandes, preparerCommande, verifierCommande, recharger } = useCommandes(
+    Boolean(caissiere)
+  );
 
   const aujourdhuiStr = new Date().toISOString().slice(0, 10);
   const moisActuelStr = new Date().toISOString().slice(0, 7);
@@ -59,10 +68,15 @@ export default function CaissePage() {
 
   // Saisie commande & Empreinte digitale
   const [montantInput, setMontantInput] = useState('');
-  const [isScanningPrint, setIsScanningPrint] = useState(false);
-  const [empreinteValidee, setEmpreinteValidee] = useState(false);
-  const [printFeedback, setPrintFeedback] = useState('');
+  const [verification, setVerification] = useState({
+    statut: 'idle',
+    orderId: null,
+    transactionId: null,
+    message: '',
+  });
   const [statusMessage, setStatusMessage] = useState('');
+  const intervalleRef = useRef(null);
+  const actifRef = useRef(false);
 
   // Aperçu PDF d'un bon spécifique
   const [bonPdfSelectionne, setBonPdfSelectionne] = useState(null);
@@ -98,35 +112,156 @@ export default function CaissePage() {
     }
   };
 
-  // --- Vérification par Empreinte Digitale ---
-  const handleVerificationEmpreinte = () => {
-    if (!clientSelectionne) return;
-    setIsScanningPrint(true);
-    setEmpreinteValidee(false);
-    setPrintFeedback('Lecture du capteur biométrique... Posez le doigt sur le lecteur.');
-    setStatusMessage('');
+  // --- Suivi de la vérification biométrique réelle (agent WebSocket) ---
+  const arreterVerification = useCallback(() => {
+    actifRef.current = false;
+    if (intervalleRef.current) {
+      clearInterval(intervalleRef.current);
+      intervalleRef.current = null;
+    }
+  }, []);
 
-    setTimeout(() => {
-      setIsScanningPrint(false);
-      setEmpreinteValidee(true);
-      setPrintFeedback(`✔ Empreinte digitale de ${clientSelectionne.nom} authentifiée avec succès !`);
-    }, 1500);
+  useEffect(() => arreterVerification, [arreterVerification]);
+
+  const surveillerTransaction = useCallback(
+    (transactionId) => {
+      arreterVerification();
+      actifRef.current = true;
+      setVerification((prev) => ({
+        ...prev,
+        statut: 'enrolling',
+        transactionId,
+        message: 'Posez le doigt sur le lecteur biométrique et maintenez-le.',
+      }));
+
+      const verifier = async () => {
+        if (!actifRef.current) return;
+        try {
+          const transaction = await getTransaction(transactionId);
+          if (!actifRef.current) return;
+          const statut = transaction.fingerStatus;
+
+          if (statut === 'validated') {
+            arreterVerification();
+            setVerification({
+              statut,
+              orderId: null,
+              transactionId,
+              message: '✔ Empreinte digitale authentifiée avec succès !',
+            });
+            setStatusMessage((message) => `${message} Empreinte validée.`);
+            await recharger();
+            return;
+          }
+          if (statut === 'failed' || statut === 'cancelled') {
+            arreterVerification();
+            setVerification({
+              statut,
+              orderId: null,
+              transactionId,
+              message: 'Vérification interrompue. Créez une nouvelle commande pour réessayer.',
+            });
+            return;
+          }
+          const tentative =
+            transaction.verificationAttempts > 0
+              ? ` (tentative ${transaction.verificationAttempts + 1})`
+              : '';
+          setVerification((prev) => ({
+            ...prev,
+            statut,
+            transactionId,
+            message: `Posez le doigt sur le lecteur biométrique${tentative}.`,
+          }));
+        } catch (error) {
+          arreterVerification();
+          setVerification({
+            statut: 'failed',
+            orderId: null,
+            transactionId,
+            message: error?.message || 'Suivi de la vérification impossible.',
+          });
+        }
+      };
+
+      verifier();
+      intervalleRef.current = setInterval(verifier, 1000);
+    },
+    [arreterVerification, recharger]
+  );
+
+  const handleAnnulerVerification = async () => {
+    if (!verification.transactionId) return;
+    arreterVerification();
+    try {
+      await annulerTransaction(verification.transactionId);
+      setVerification({
+        statut: 'cancelled',
+        orderId: null,
+        transactionId: null,
+        message: 'Vérification biométrique annulée.',
+      });
+      await recharger();
+    } catch (error) {
+      setVerification({
+        statut: 'failed',
+        orderId: null,
+        transactionId: null,
+        message: error?.message || 'Annulation impossible.',
+      });
+    }
   };
 
   const handleValiderCommande = async (e) => {
     e.preventDefault();
     const montant = parseFloat(montantInput);
-    if (!empreinteValidee || !clientSelectionne || isNaN(montant) || montant <= 0) return;
+    if (
+      !clientSelectionne ||
+      isNaN(montant) ||
+      montant <= 0 ||
+      verification.statut === 'enrolling' ||
+      verification.statut === 'pret'
+    ) {
+      return;
+    }
+    setStatusMessage('');
     try {
-      const bon = await ajouterCommande({ client: clientSelectionne, prixTotal: montant });
+      const order = await preparerCommande({
+        client: clientSelectionne,
+        prixTotal: montant,
+      });
       setMontantInput('');
-      setEmpreinteValidee(false);
-      setPrintFeedback('');
       setStatusMessage(
-        `Bon N°${bon.numBon} validé pour ${clientSelectionne.nom} ! Client : ${partClient.toLocaleString()} FCFA | SIAT : ${partEntreprise.toLocaleString()} FCFA`
+        `Bon N°${order.id} créé pour ${clientSelectionne.nom}. Client : ${partClient.toLocaleString()} FCFA | SIAT : ${partEntreprise.toLocaleString()} FCFA`
       );
+      setVerification({
+        statut: 'pret',
+        orderId: order.id,
+        transactionId: null,
+        message: 'Posez le doigt sur le lecteur, puis cliquez sur Démarrer la vérification.',
+      });
     } catch (error) {
       setStatusMessage(error.message || 'Impossible d’enregistrer le bon.');
+    }
+  };
+
+  const handleDemarrerVerification = async () => {
+    if (!verification.orderId) return;
+    setVerification((prev) => ({
+      ...prev,
+      statut: 'enrolling',
+      message: 'Lecture du doigt en cours...',
+    }));
+    try {
+      const transaction = await verifierCommande(verification.orderId);
+      surveillerTransaction(transaction.id);
+    } catch (error) {
+      setVerification({
+        statut: 'failed',
+        orderId: null,
+        transactionId: null,
+        message: error?.message || 'Impossible de démarrer la vérification.',
+      });
     }
   };
 
@@ -161,7 +296,7 @@ export default function CaissePage() {
           <div class="row total"><span>MONTANT TOTAL :</span><span>${bon.prixTotal.toLocaleString()} FCFA</span></div>
           <div class="row"><span>Part Subventionnée (SIAT) :</span><strong>${bon.partEntreprise.toLocaleString()} FCFA</strong></div>
           <div class="row"><span>Part Payée par le Client :</span><strong>${bon.partClient.toLocaleString()} FCFA</strong></div>
-          <div class="badge">✔ VALIDÉ PAR EMPREINTE DIGITALE</div>
+          <div class="badge">${bon.fingerStatus === 'validated' ? '✔ VALIDÉ PAR EMPREINTE DIGITALE' : 'EN ATTENTE DE VÉRIFICATION BIOMÉTRIQUE'}</div>
           <script>window.onload = function() { window.print(); }</script>
         </body>
       </html>
@@ -544,37 +679,61 @@ export default function CaissePage() {
                   </span>
                 )}
 
-                <button
-                  type="button"
-                  disabled={isScanningPrint || !clientSelectionne}
-                  onClick={handleVerificationEmpreinte}
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed text-white"
-                >
-                  <Fingerprint className="w-4 h-4" />
-                  {isScanningPrint ? 'Lecture de l’empreinte...' : 'Scanner l’empreinte digitale'}
-                </button>
-
                 <div
                   className={`p-2.5 rounded-xl text-xs font-medium text-center ${
-                    empreinteValidee
+                    verification.statut === 'validated' ||
+                    verification.statut === 'pret'
                       ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
-                      : 'bg-slate-900 border border-slate-800 text-slate-400'
+                      : verification.statut === 'failed' ||
+                          verification.statut === 'cancelled'
+                        ? 'bg-red-500/10 border border-red-500/30 text-red-300'
+                        : 'bg-slate-900 border border-slate-800 text-slate-400'
                   }`}
                 >
-                  {printFeedback ||
+                  {verification.message ||
                     (clientSelectionne
-                      ? 'En attente de la vérification biométrique du client'
+                      ? 'La vérification biométrique réelle démarrera après la préparation du bon.'
                       : 'Sélectionnez d’abord un travailleur ci-dessus')}
                 </div>
+
+                {verification.statut === 'pret' && (
+                  <button
+                    type="button"
+                    onClick={handleDemarrerVerification}
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 text-white cursor-pointer"
+                  >
+                    <Fingerprint className="w-4 h-4" />
+                    Démarrer la vérification
+                  </button>
+                )}
+
+                {verification.statut === 'enrolling' && (
+                  <button
+                    type="button"
+                    onClick={handleAnnulerVerification}
+                    className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs cursor-pointer"
+                  >
+                    Annuler la vérification
+                  </button>
+                )}
               </div>
 
               <button
                 type="submit"
-                disabled={!empreinteValidee || !montantInput}
+                disabled={
+                  !clientSelectionne ||
+                  !montantInput ||
+                  verification.statut === 'enrolling' ||
+                  verification.statut === 'pret'
+                }
                 className="mt-auto w-full py-3.5 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500 cursor-pointer disabled:cursor-not-allowed"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                Valider la Commande
+                {verification.statut === 'enrolling'
+                  ? 'Vérification en cours...'
+                  : verification.statut === 'pret'
+                    ? 'Commande prête'
+                    : 'Valider la Commande'}
               </button>
 
               {statusMessage && (

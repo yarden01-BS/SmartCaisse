@@ -19,6 +19,9 @@ vi.mock('../api', () => ({
   suspendreBeneficiaire: vi.fn(),
   reactiverBeneficiaire: vi.fn(),
   supprimerBeneficiaire: vi.fn(),
+  getBeneficiaire: vi.fn(),
+  demarrerEnrolementBeneficiaire: vi.fn(),
+  annulerEnrolementBeneficiaire: vi.fn(),
 }));
 
 const admin = {
@@ -84,7 +87,30 @@ describe('AdminPage', () => {
       profession: 'Teacher',
       situation: 'permanent',
       isActive: true,
+      fingerStatus: 'finger_pending',
     });
+    vi.mocked(api.getBeneficiaire).mockResolvedValue({
+      id: 2,
+      matricule: 'SIAT-010',
+      nom: 'Doe',
+      prenom: 'Jane',
+      profession: 'Teacher',
+      situation: 'permanent',
+      isActive: true,
+      fingerStatus: 'enrolling',
+    });
+    vi.mocked(api.demarrerEnrolementBeneficiaire).mockResolvedValue({
+      id: 2,
+      matricule: 'SIAT-010',
+      nom: 'Doe',
+      prenom: 'Jane',
+      fingerStatus: 'enrolling',
+    });
+    vi.mocked(api.annulerEnrolementBeneficiaire).mockResolvedValue({
+      id: 2,
+      fingerStatus: 'finger_pending',
+    });
+    vi.mocked(api.supprimerBeneficiaire).mockResolvedValue(null);
   });
 
   it('ne charge aucune donnée de gestion tant que la session admin est fermée', async () => {
@@ -160,6 +186,7 @@ describe('AdminPage', () => {
       screen.getByRole('button', { name: 'Créer un nouveau bénéficiaire' })
     );
 
+    await user.type(screen.getByPlaceholderText('Ex: SA7206'), 'SA7206');
     await user.type(screen.getByPlaceholderText('Ex: Makosso'), 'Doe');
     await user.type(screen.getByPlaceholderText('Ex: Jean'), 'Jane');
     await user.type(screen.getByPlaceholderText('Ex: Comptable'), 'Teacher');
@@ -168,6 +195,7 @@ describe('AdminPage', () => {
     );
 
     expect(api.creerBeneficiaire).toHaveBeenCalledWith({
+      matricule: 'SA7206',
       nom: 'Doe',
       prenom: 'Jane',
       profession: 'Teacher',
@@ -176,6 +204,54 @@ describe('AdminPage', () => {
     expect(
       await screen.findByText('Bénéficiaire enregistré')
     ).toBeInTheDocument();
+  });
+
+  it('démarre la capture biométrique juste après la création', async () => {
+    renderAdminPage();
+    const user = await connecter();
+
+    await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
+    await user.click(
+      screen.getByRole('button', { name: 'Créer un nouveau bénéficiaire' })
+    );
+    await user.type(screen.getByPlaceholderText('Ex: SA7206'), 'SA7206');
+    await user.type(screen.getByPlaceholderText('Ex: Makosso'), 'Doe');
+    await user.type(screen.getByPlaceholderText('Ex: Jean'), 'Jane');
+    await user.click(
+      screen.getByRole('button', { name: 'Enregistrer le bénéficiaire' })
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Prêt à capturer' })
+    ).toBeInTheDocument();
+    expect(api.demarrerEnrolementBeneficiaire).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /Démarrer la capture/ }));
+
+    expect(api.demarrerEnrolementBeneficiaire).toHaveBeenCalledWith(2);
+    expect(
+      await screen.findByRole('heading', { name: 'Enrôlement en cours' })
+    ).toBeInTheDocument();
+  });
+
+  it('supprime un bénéficiaire depuis le menu d’actions', async () => {
+    renderAdminPage();
+    const user = await connecter();
+
+    await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
+    await user.click(
+      screen.getByRole('button', { name: 'Listes des bénéficiaires' })
+    );
+    await screen.findByRole('heading', { name: 'Listes des bénéficiaires' });
+
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await user.click(screen.getByTitle('Options'));
+    await user.click(screen.getByRole('button', { name: /Supprimer/ }));
+
+    expect(confirmer).toHaveBeenCalledTimes(1);
+    expect(api.supprimerBeneficiaire).toHaveBeenCalledWith(1);
+    expect(await screen.findByText('Bénéficiaire supprimé')).toBeInTheDocument();
+    confirmer.mockRestore();
   });
 
   it('ne réaffiche pas un ancien popup après déconnexion puis reconnexion', async () => {

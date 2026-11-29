@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import useAdminAuth from '../hooks/useAdminAuth';
 import useComptes from '../hooks/useComptes';
 import useBeneficiaires from '../hooks/useTravailleurs';
+import useEnrolementBeneficiaire from '../hooks/useEnrolementBeneficiaire';
 import AdminLoginScreen from '../components/AdminLoginScreen';
 import AdminHeader from '../components/AdminHeader';
 import AdminSidebar from '../components/AdminSidebar';
@@ -10,6 +11,7 @@ import CompteForm from '../components/CompteForm';
 import BeneficiairesListe from '../components/TravailleursSection';
 import BeneficiaireForm from '../components/TravailleurForm';
 import DialogModal from '../components/DialogModal';
+import EnrolementModal from '../components/EnrolementModal';
 
 const DIALOG_FERME = {
   ouvert: false,
@@ -24,6 +26,7 @@ export default function AdminPage() {
   const [editCompte, setEditCompte] = useState(null);
   const [editBeneficiaire, setEditBeneficiaire] = useState(null);
   const [dialog, setDialog] = useState(DIALOG_FERME);
+  const [enrolementOuvert, setEnrolementOuvert] = useState(false);
 
   const afficherDialog = useCallback((type, titre, message) => {
     setDialog({ ouvert: true, type, titre, message });
@@ -32,6 +35,10 @@ export default function AdminPage() {
   const sessionActive = Boolean(adminUser);
   const gestionComptes = useComptes(afficherDialog, sessionActive);
   const gestionBeneficiaires = useBeneficiaires(afficherDialog, sessionActive);
+  const enrolement = useEnrolementBeneficiaire(
+    afficherDialog,
+    gestionBeneficiaires.majBeneficiaire
+  );
 
   const handleLogin = useCallback(
     async (email, motDePasse) => {
@@ -87,8 +94,32 @@ export default function AdminPage() {
   };
 
   const handleAjouterBeneficiaire = async (values) => {
-    if (await gestionBeneficiaires.ajouterBeneficiaire(values)) {
-      setSousPage('beneficiaires-liste');
+    const nouveau = await gestionBeneficiaires.ajouterBeneficiaire(values);
+    if (!nouveau) return;
+    setSousPage('beneficiaires-liste');
+    setEnrolementOuvert(true);
+    enrolement.preparer(nouveau);
+  };
+
+  const handleDemarrerEnrolement = (beneficiaire) => {
+    setEnrolementOuvert(true);
+    enrolement.preparer(beneficiaire);
+  };
+
+  const handleAnnulerEnrolement = (beneficiaire) => enrolement.annuler(beneficiaire);
+
+  const handleFermerEnrolement = () => {
+    setEnrolementOuvert(false);
+    enrolement.fermer();
+  };
+
+  const handleSupprimerBeneficiaire = (beneficiaire) => {
+    if (
+      window.confirm(
+        `Supprimer ${beneficiaire.prenom} ${beneficiaire.nom} (${beneficiaire.matricule}) et toutes ses données ?`
+      )
+    ) {
+      gestionBeneficiaires.supprimerBeneficiaire(beneficiaire);
     }
   };
 
@@ -155,7 +186,9 @@ export default function AdminPage() {
               onModifier={ouvrirModificationBeneficiaire}
               onSuspendre={gestionBeneficiaires.suspendreBeneficiaire}
               onReactiver={gestionBeneficiaires.reactiverBeneficiaire}
-              onSupprimer={gestionBeneficiaires.supprimerBeneficiaire}
+              onSupprimer={handleSupprimerBeneficiaire}
+              onEnroller={handleDemarrerEnrolement}
+              onAnnulerEnrolement={handleAnnulerEnrolement}
               chargement={gestionBeneficiaires.chargement}
             />
           )}
@@ -176,6 +209,15 @@ export default function AdminPage() {
         dialog={dialog}
         onClose={() => setDialog({ ...dialog, ouvert: false })}
       />
+      {enrolementOuvert && (
+        <EnrolementModal
+          etat={enrolement.etat}
+          onFermer={handleFermerEnrolement}
+          onAnnuler={enrolement.annuler}
+          onDemarrer={() => enrolement.demarrer(enrolement.etat.beneficiaire)}
+          onReessayer={() => enrolement.preparer(enrolement.etat.beneficiaire)}
+        />
+      )}
     </div>
   );
 }

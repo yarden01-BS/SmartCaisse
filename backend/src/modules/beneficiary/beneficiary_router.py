@@ -101,6 +101,10 @@ async def delete_beneficiary(
         await beneficiary_service.remove_cascade(session, beneficiary_id)
     except beneficiary_service.BeneficiaryNotFoundError as exc:
         raise _not_found(exc) from exc
+    except beneficiary_service.BeneficiaryHasAccountError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
 
 
 @router.post("/{beneficiary_id}/start-enrollment", response_model=BeneficiaryResponse)

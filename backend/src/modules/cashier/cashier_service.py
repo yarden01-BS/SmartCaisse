@@ -110,6 +110,7 @@ def _to_order_response(row: dict[str, Any], cashier_id: int) -> CashierOrderResp
             customer_share=row["customer_share"],
             company_share=row["company_share"],
             finger_status=row["transaction_finger_status"],
+            verification_attempts=row["transaction_verification_attempts"],
             created_at=row["transaction_date"],
         )
     return CashierOrderResponse(
@@ -211,6 +212,7 @@ def _to_transaction_response(
         customer_share=transaction.customer_share,
         company_share=transaction.company_share,
         finger_status=transaction.finger_status,
+        verification_attempts=transaction.verification_attempts,
         created_at=transaction.created_at,
     )
 

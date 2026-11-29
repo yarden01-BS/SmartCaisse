@@ -77,9 +77,10 @@ def afficher_erreur(sdk, etape: str, code_err: int) -> None:
 def capturer_avec_reessai(
     sdk,
     handle_lecteur: c_void_p,
-    max_tentatives: int = 5,
-    delai: float = 0.5,
+    max_tentatives: int = 20,
+    delai: float = 0.6,
 ) -> None:
+    time.sleep(1.0)
     for tentative in range(1, max_tentatives + 1):
         print(f"Posez votre doigt sur le capteur BioMini... (tentative {tentative}/{max_tentatives})")
         code = sdk.UFS_CaptureSingleImage(handle_lecteur)

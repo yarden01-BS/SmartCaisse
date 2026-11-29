@@ -90,6 +90,15 @@ function formaterClient(beneficiaire) {
   };
 }
 
+export function formaterTransaction(transaction) {
+  return {
+    id: transaction.id,
+    orderId: transaction.purchase_order_id,
+    fingerStatus: transaction.finger_status,
+    verificationAttempts: transaction.verification_attempts ?? 0,
+  };
+}
+
 export function formaterBon(order) {
   const transaction = order.transaction;
   return {
@@ -100,7 +109,9 @@ export function formaterBon(order) {
     prixTotal: order.amount,
     partEntreprise: transaction?.company_share ?? 0,
     partClient: transaction?.customer_share ?? 0,
-    paye: Boolean(transaction),
+    fingerStatus: transaction?.finger_status ?? null,
+    verificationAttempts: transaction?.verification_attempts ?? 0,
+    paye: transaction?.finger_status === 'validated',
   };
 }
 
@@ -209,10 +220,27 @@ export async function creerBon({ beneficiaryId, amount }) {
 }
 
 export async function payerBon(orderId) {
-  return apiRequest(`/cashier/purchase-orders/${orderId}/transactions`, {
-    method: 'POST',
-    authenticated: true,
-  });
+  return formaterTransaction(
+    await apiRequest(`/cashier/purchase-orders/${orderId}/transactions`, {
+      method: 'POST',
+      authenticated: true,
+    })
+  );
+}
+
+export async function getTransaction(transactionId) {
+  return formaterTransaction(
+    await apiRequest(`/transactions/${transactionId}`, { authenticated: true })
+  );
+}
+
+export async function annulerTransaction(transactionId) {
+  return formaterTransaction(
+    await apiRequest(`/transactions/${transactionId}/cancel`, {
+      method: 'POST',
+      authenticated: true,
+    })
+  );
 }
 
 export async function getRapport(periode) {

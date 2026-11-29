@@ -72,6 +72,9 @@ class CashierOrderRepository(BaseRepository[PurchaseOrder]):
                 Transaction.company_share.label("company_share"),
                 Transaction.customer_share.label("customer_share"),
                 Transaction.finger_status.label("transaction_finger_status"),
+                Transaction.verification_attempts.label(
+                    "transaction_verification_attempts"
+                ),
                 Transaction.created_at.label("transaction_date"),
             )
             .join(Beneficiary, Beneficiary.id == PurchaseOrder.beneficiary_id)
