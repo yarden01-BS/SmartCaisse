@@ -5,15 +5,19 @@ import os
 from .contract import FingerprintReader
 from .mock_reader import MockFingerprintReader
 
-DEFAULT_MODE = "mock"
+# Le mode réel est la valeur par défaut : un agent démarré sans configuration
+# explicite ne doit jamais valider une empreinte sans lire le capteur.
+DEFAULT_MODE = "real"
 VALID_MODES = {"mock", "real"}
 
 
 def create_reader(mode: str | None = None) -> FingerprintReader:
     """Renvoie le lecteur correspondant au mode demandé.
 
-    ``mock`` est le mode par défaut pour permettre de développer sans matériel.
-    Le mode ``real`` n'importe le SDK Suprema qu'à l'instanciation.
+    ``real`` est le mode par défaut. ``mock`` doit être demandé explicitement
+    (tests ou développement sans matériel) et simule alors la réponse du
+    lecteur. Le mode ``real`` n'importe le module du SDK qu'à l'instanciation et
+    ne charge les DLL Suprema qu'au moment de la capture.
     """
     selected = (mode or os.getenv("FINGERPRINT_MODE", DEFAULT_MODE)).strip().lower()
     if selected == "mock":

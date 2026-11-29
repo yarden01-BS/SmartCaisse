@@ -22,6 +22,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import websockets
+from colorama import Fore, Style, just_fix_windows_console
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 from biometrics.contract import (
@@ -32,6 +33,9 @@ from biometrics.contract import (
     ReaderUnavailableError,
 )
 from biometrics.factory import create_reader
+
+# Rend les codes couleur visibles dans la console Windows (cmd/PowerShell).
+just_fix_windows_console()
 
 logger = logging.getLogger("smartcaisse.agent")
 
@@ -58,11 +62,18 @@ def _settings() -> dict[str, Any]:
     return {
         "url": _backend_ws_url(),
         "key": key,
-        "mode": os.getenv("FINGERPRINT_MODE", "mock").strip().lower(),
+        # Sans configuration explicite, l'agent utilise le lecteur physique :
+        # aucune validation ne peut être simulée par défaut.
+        "mode": os.getenv("FINGERPRINT_MODE", "real").strip().lower(),
         "heartbeat": float(os.getenv("AGENT_HEARTBEAT_INTERVAL_SECONDS", "30")),
         "backoff_min": float(os.getenv("AGENT_RECONNECT_MIN_SECONDS", "1")),
         "backoff_max": float(os.getenv("AGENT_RECONNECT_MAX_SECONDS", "30")),
     }
+
+
+def _operation_timeout_seconds() -> float:
+    """Délai par défaut d'une commande si le backend n'en envoie aucun."""
+    return max(float(os.getenv("FINGERPRINT_OPERATION_TIMEOUT_SECONDS", "15")), 0.001)
 
 
 def _error_result(
@@ -94,6 +105,32 @@ def _log_operation(
         f" ({detail})" if detail else "",
         time.monotonic() - started,
     )
+
+
+def _beneficiary_label(message: dict[str, Any]) -> str:
+    """Libellé lisible du bénéficiaire transmis par le backend."""
+    resource = message.get("resource") or {}
+    payload = message.get("payload") or {}
+    ident = f"#{resource.get('id', '?')}"
+    prenom = str(payload.get("first_name") or "").strip()
+    nom = str(payload.get("last_name") or "").strip()
+    nom_complet = f"{prenom} {nom}".strip()
+    return f"{nom_complet} ({ident})" if nom_complet else ident
+
+
+def _log_enrolled_user(message: dict[str, Any], started: float) -> None:
+    """Affiche en vert le bénéficiaire dont l'empreinte vient d'être enrôlée."""
+    duree = time.monotonic() - started
+    bandeau = (
+        "\n"
+        f"{Fore.GREEN}{Style.BRIGHT}"
+        "============================================================\n"
+        f"  ENROLLMENT CONFIRMED: {_beneficiary_label(message)}\n"
+        f"  Backend validated the fingerprint template ({duree:.3f}s).\n"
+        "============================================================"
+        f"{Style.RESET_ALL}"
+    )
+    logger.info("%s", bandeau)
 
 
 def _execute(reader: FingerprintReader, message: dict[str, Any]) -> dict[str, Any]:
@@ -208,7 +245,18 @@ async def _run_command(
     cancel_event: asyncio.Event,
 ) -> None:
     request_id = message["request_id"]
-    timeout_seconds = max(int(message.get("timeout_ms", 120_000)) / 1000, 0.001)
+    started = time.monotonic()
+    timeout_ms = message.get("timeout_ms")
+    timeout_seconds = (
+        max(int(timeout_ms) / 1000, 0.001)
+        if timeout_ms is not None
+        else _operation_timeout_seconds()
+    )
+    logger.info(
+        "Waiting for the fingerprint sensor (operation=%s, reader=%s)",
+        message.get("operation", "unknown"),
+        type(reader).__name__,
+    )
 
     try:
         result = await asyncio.wait_for(
@@ -217,10 +265,13 @@ async def _run_command(
         )
     except TimeoutError:
         logger.warning(
-            "Operation %s exceeded the %.1fs deadline on the agent side",
+            "No fingerprint captured for %s within %.1fs; reporting timeout",
             request_id,
             timeout_seconds,
         )
+        # Le résultat d'expiration DOIT être envoyé : c'est lui qui clôt
+        # l'opération côté backend. Le thread du SDK peut encore se terminer
+        # plus tard, mais `wait_for` a déjà abandonné son résultat.
         result = {
             "type": "result",
             "request_id": request_id,
@@ -237,6 +288,11 @@ async def _run_command(
         logger.info(
             "Result %s sent to backend: %s", request_id, result.get("status", "?")
         )
+        if (
+            message.get("operation") == "enroll"
+            and result.get("status") == "success"
+        ):
+            _log_enrolled_user(message, started)
     except ConnectionClosed:
         logger.info("Connection closed before sending result %s", request_id)
 
@@ -338,11 +394,17 @@ async def run_agent() -> None:
         settings["url"],
     )
     scenario = getattr(reader, "scenario", None)
-    logger.info(
-        "Fingerprint reader: %s (%s)",
-        type(reader).__name__,
-        f"SIMULATED scenario={scenario}" if scenario else "REAL hardware via SDK",
-    )
+    if scenario:
+        logger.warning(
+            "Fingerprint reader: %s (SIMULATED scenario=%s — NO REAL FINGERPRINT "
+            "IS VALIDATED)",
+            type(reader).__name__,
+            scenario,
+        )
+    else:
+        logger.info(
+            "Fingerprint reader: %s (REAL hardware via SDK)", type(reader).__name__
+        )
 
     backoff = settings["backoff_min"]
     while True:

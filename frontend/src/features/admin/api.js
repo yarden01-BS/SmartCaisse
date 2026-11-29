@@ -24,7 +24,26 @@ function clearAccessToken() {
   sessionStorage.removeItem(ACCESS_TOKEN_KEY);
 }
 
-async function apiRequest(path, { method = 'GET', body, authenticated = false } = {}) {
+async function refreshAccessToken() {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (!response.ok) return false;
+    const payload = await response.json().catch(() => null);
+    if (!payload?.access_token) return false;
+    setAccessToken(payload.access_token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function apiRequest(
+  path,
+  { method = 'GET', body, authenticated = false, _retryAuth = true } = {}
+) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -44,14 +63,35 @@ async function apiRequest(path, { method = 'GET', body, authenticated = false } 
   }
 
   if (!response.ok) {
+    // Le jeton d'accès expire après 30 min : le cookie de rafraîchissement
+    // permet de poursuivre une session sans afficher une fausse erreur capteur.
+    if (response.status === 401 && authenticated && _retryAuth) {
+      if (await refreshAccessToken()) {
+        return apiRequest(path, {
+          method,
+          body,
+          authenticated,
+          _retryAuth: false,
+        });
+      }
+      clearAccessToken();
+      throw new ApiError(
+        'Session expirée. Reconnectez-vous à l’espace administrateur.',
+        401
+      );
+    }
     const payload = await response.json().catch(() => null);
     const detail = payload?.detail;
     const message =
       response.status === 404
         ? `Ressource introuvable (${path}). Vérifiez que le backend est à jour et redémarré.`
-        : typeof detail === 'string'
-          ? detail
-          : `Erreur serveur (${response.status}).`;
+        : response.status === 503 &&
+            typeof detail === 'string' &&
+            /biometric agent/i.test(detail)
+          ? 'Lecteur biométrique non connecté : démarrez l’agent local puis réessayez.'
+          : typeof detail === 'string'
+            ? detail
+            : `Erreur serveur (${response.status}).`;
     throw new ApiError(message, response.status);
   }
 
@@ -80,6 +120,7 @@ function formaterBeneficiaire(beneficiaire) {
     profession: beneficiaire.profession,
     situation: beneficiaire.situation,
     isActive: beneficiaire.is_active,
+    fingerStatus: beneficiaire.finger_status ?? null,
     createdAt: beneficiaire.created_at,
   };
 }
@@ -151,6 +192,44 @@ export async function getBeneficiaires() {
     authenticated: true,
   });
   return beneficiaires.map(formaterBeneficiaire);
+}
+
+export async function getBeneficiairesValides() {
+  const beneficiaires = await apiRequest('/beneficiaries/validated?sort=recent', {
+    authenticated: true,
+  });
+  return beneficiaires.map(formaterBeneficiaire);
+}
+
+export async function getBeneficiairesEnAttente() {
+  const beneficiaires = await apiRequest('/beneficiaries/pending?sort=recent', {
+    authenticated: true,
+  });
+  return beneficiaires.map(formaterBeneficiaire);
+}
+
+export async function getBeneficiaire(id) {
+  return formaterBeneficiaire(
+    await apiRequest(`/beneficiaries/${id}`, { authenticated: true })
+  );
+}
+
+export async function demarrerEnrolement(id) {
+  return formaterBeneficiaire(
+    await apiRequest(`/beneficiaries/${id}/start-enrollment`, {
+      method: 'POST',
+      authenticated: true,
+    })
+  );
+}
+
+export async function annulerEnrolement(id) {
+  return formaterBeneficiaire(
+    await apiRequest(`/beneficiaries/${id}/cancel-enrollment`, {
+      method: 'POST',
+      authenticated: true,
+    })
+  );
 }
 
 export async function creerBeneficiaire({

@@ -322,7 +322,9 @@ Ces routes sont accessibles **uniquement aux comptes administrateurs**. Elles ex
 | Méthode | Chemin | Description |
 |---|---|---|
 | `GET` | `/beneficiaries` | Lister les employés (bénéficiaires), avec tri et filtre. |
-| `POST` | `/beneficiaries` | Créer un bénéficiaire actif. |
+| `GET` | `/beneficiaries/validated` | Lister uniquement les bénéficiaires dont l'empreinte est validée. |
+| `GET` | `/beneficiaries/pending` | Liste dédiée aux enrôlements en attente, en cours, échoués ou annulés. |
+| `POST` | `/beneficiaries` | Créer un bénéficiaire actif avec `finger_status: finger_pending`. |
 | `PATCH` | `/beneficiaries/{id}` | Modifier uniquement les champs fournis. |
 | `POST` | `/beneficiaries/{id}/suspend` | Passer `is_active` à `false`. |
 
@@ -349,9 +351,18 @@ Corps de création :
   "profession": "Teacher",
   "situation": "permanent",
   "is_active": true,
+  "finger_status": "finger_pending",
   "created_at": "2026-11-20T01:39:18.500427Z"
 }
 ```
+
+Un bénéficiaire n'est jamais valide à la création : il reste dans
+`/beneficiaries/pending` jusqu'à ce que l'agent biométrique confirme la capture.
+L'enrôlement est lancé par `POST /beneficiaries/{id}/start-enrollment` ; sans
+réponse du capteur dans `FINGERPRINT_OPERATION_TIMEOUT_SECONDS` (15 s par
+défaut), le statut passe automatiquement à `failed`. La liste
+`/beneficiaries/validated` et la liste du caissier n'exposent que les empreintes
+confirmées.
 
 `matricule` identifie l'employé de façon unique ; un doublon renvoie `409`. La modification accepte n'importe quel sous-ensemble de `first_name`, `last_name`, `profession` et `situation`. Un identifiant inconnu renvoie `404`. La suspension conserve les données et ne fait que basculer `is_active`.
 
@@ -381,7 +392,7 @@ Ces routes sont accessibles **uniquement aux comptes caissiers**. Elles exigent 
 
 | Méthode | Chemin | Description |
 |---|---|---|
-| `GET` | `/cashier/beneficiaries` | Lister les bénéficiaires actifs proposés au caissier. |
+| `GET` | `/cashier/beneficiaries` | Lister les bénéficiaires actifs **et validés** proposés au caissier. |
 | `GET` | `/cashier/purchase-orders` | Lister les bons du caissier avec leur bénéficiaire et leur paiement éventuel. |
 | `POST` | `/cashier/purchase-orders` | Enregistrer un bon de commande remis par un bénéficiaire. |
 | `POST` | `/cashier/purchase-orders/{id}/transactions` | Effectuer le paiement et enregistrer la répartition de la subvention. |

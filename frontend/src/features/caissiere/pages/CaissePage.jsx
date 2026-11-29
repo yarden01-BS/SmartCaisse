@@ -34,6 +34,15 @@ function calculerRepartitionSiat(montantTotal) {
   return { partEntreprise, partClient };
 }
 
+function libelleStatutBiometrique(statut) {
+  return {
+    enrolling: '⏳ En attente du capteur',
+    validated: '✔ Empreinte validée',
+    failed: '✖ Échec biométrique',
+    cancelled: 'Annulée',
+  }[statut] || '';
+}
+
 export default function CaissePage() {
   const navigate = useNavigate();
 
@@ -47,7 +56,9 @@ export default function CaissePage() {
   const [sectionActive, setSectionActive] = useState('commande');
 
   const [personnel, setPersonnel] = useState([]);
-  const { commandes, ajouterCommande } = useCommandes(Boolean(caissiere));
+  const { commandes, ajouterCommande, annulerAttenteBiometrie } = useCommandes(
+    Boolean(caissiere)
+  );
 
   const aujourdhuiStr = new Date().toISOString().slice(0, 10);
   const moisActuelStr = new Date().toISOString().slice(0, 7);
@@ -62,7 +73,10 @@ export default function CaissePage() {
   const [isScanningPrint, setIsScanningPrint] = useState(false);
   const [empreinteValidee, setEmpreinteValidee] = useState(false);
   const [printFeedback, setPrintFeedback] = useState('');
+  const [printErreur, setPrintErreur] = useState(false);
+  const [bonValide, setBonValide] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
+  const [statusErreur, setStatusErreur] = useState(false);
 
   // Aperçu PDF d'un bon spécifique
   const [bonPdfSelectionne, setBonPdfSelectionne] = useState(null);
@@ -99,35 +113,76 @@ export default function CaissePage() {
   };
 
   // --- Vérification par Empreinte Digitale ---
-  const handleVerificationEmpreinte = () => {
-    if (!clientSelectionne) return;
+  // Plus rien n'est simulé ici : la commande reste en attente jusqu'à ce que
+  // le backend confirme le statut `validated` renvoyé par l'agent biométrique.
+  const handleVerificationEmpreinte = async () => {
+    if (!clientSelectionne || isScanningPrint) return;
+    const montant = parseFloat(montantInput);
+    if (isNaN(montant) || montant <= 0) {
+      setPrintErreur(true);
+      setPrintFeedback('Saisissez d’abord un montant valide.');
+      return;
+    }
+
     setIsScanningPrint(true);
     setEmpreinteValidee(false);
-    setPrintFeedback('Lecture du capteur biométrique... Posez le doigt sur le lecteur.');
+    setBonValide(null);
+    setPrintErreur(false);
+    setStatusErreur(false);
     setStatusMessage('');
+    setPrintFeedback(
+      'En attente du capteur biométrique… Posez le doigt sur le lecteur. La commande ne sera validée qu’après la réponse du serveur local.'
+    );
 
-    setTimeout(() => {
-      setIsScanningPrint(false);
-      setEmpreinteValidee(true);
-      setPrintFeedback(`✔ Empreinte digitale de ${clientSelectionne.nom} authentifiée avec succès !`);
-    }, 1500);
-  };
-
-  const handleValiderCommande = async (e) => {
-    e.preventDefault();
-    const montant = parseFloat(montantInput);
-    if (!empreinteValidee || !clientSelectionne || isNaN(montant) || montant <= 0) return;
     try {
-      const bon = await ajouterCommande({ client: clientSelectionne, prixTotal: montant });
-      setMontantInput('');
-      setEmpreinteValidee(false);
-      setPrintFeedback('');
-      setStatusMessage(
-        `Bon N°${bon.numBon} validé pour ${clientSelectionne.nom} ! Client : ${partClient.toLocaleString()} FCFA | SIAT : ${partEntreprise.toLocaleString()} FCFA`
+      const bon = await ajouterCommande({
+        client: clientSelectionne,
+        prixTotal: montant,
+        onStatus: (transaction) => {
+          if (transaction.finger_status === 'enrolling') {
+            const tentative = Number(transaction.verification_attempts || 0) + 1;
+            setPrintFeedback(
+              `En attente du capteur biométrique… lecture en cours (tentative ${tentative}/3). Ne retirez pas le doigt.`
+            );
+          }
+        },
+      });
+      setBonValide(bon);
+      setEmpreinteValidee(true);
+      setPrintFeedback(
+        `✔ Empreinte de ${clientSelectionne.nom} confirmée par le serveur biométrique. Vous pouvez valider la commande.`
       );
     } catch (error) {
-      setStatusMessage(error.message || 'Impossible d’enregistrer le bon.');
+      setPrintErreur(true);
+      setEmpreinteValidee(false);
+      setBonValide(null);
+      setPrintFeedback(error.message || 'Vérification biométrique impossible.');
+    } finally {
+      setIsScanningPrint(false);
     }
+  };
+
+  const handleAnnulerAttente = async () => {
+    try {
+      await annulerAttenteBiometrie();
+      setPrintFeedback('Demande d’annulation envoyée au serveur biométrique…');
+    } catch (error) {
+      setPrintErreur(true);
+      setPrintFeedback(error.message || 'Impossible d’annuler la vérification.');
+    }
+  };
+
+  const handleValiderCommande = (e) => {
+    e.preventDefault();
+    if (!empreinteValidee || !bonValide || !clientSelectionne) return;
+    setMontantInput('');
+    setEmpreinteValidee(false);
+    setBonValide(null);
+    setPrintFeedback('');
+    setStatusErreur(false);
+    setStatusMessage(
+      `Bon N°${bonValide.numBon} validé pour ${clientSelectionne.nom} ! Client : ${bonValide.partClient.toLocaleString()} FCFA | SIAT : ${bonValide.partEntreprise.toLocaleString()} FCFA`
+    );
   };
 
   // --- Impression / Export PDF d'un Bon ---
@@ -161,7 +216,7 @@ export default function CaissePage() {
           <div class="row total"><span>MONTANT TOTAL :</span><span>${bon.prixTotal.toLocaleString()} FCFA</span></div>
           <div class="row"><span>Part Subventionnée (SIAT) :</span><strong>${bon.partEntreprise.toLocaleString()} FCFA</strong></div>
           <div class="row"><span>Part Payée par le Client :</span><strong>${bon.partClient.toLocaleString()} FCFA</strong></div>
-          <div class="badge">✔ VALIDÉ PAR EMPREINTE DIGITALE</div>
+          <div class="badge">${bon.fingerStatus === 'validated' ? '✔ VALIDÉ PAR EMPREINTE DIGITALE' : `STATUT BIOMÉTRIQUE : ${bon.fingerStatus || 'en attente'}`}</div>
           <script>window.onload = function() { window.print(); }</script>
         </body>
       </html>
@@ -467,7 +522,10 @@ export default function CaissePage() {
                                 setDropdownOuvert(false);
                                 setRechercheClient('');
                                 setEmpreinteValidee(false);
+                                setBonValide(null);
+                                setPrintErreur(false);
                                 setPrintFeedback('');
+                                setStatusErreur(false);
                                 setStatusMessage('');
                               }}
                               className={`w-full text-left px-3 py-2.5 rounded-xl text-xs flex justify-between items-center transition-colors cursor-pointer ${
@@ -550,15 +608,48 @@ export default function CaissePage() {
                   onClick={handleVerificationEmpreinte}
                   className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed text-white"
                 >
-                  <Fingerprint className="w-4 h-4" />
-                  {isScanningPrint ? 'Lecture de l’empreinte...' : 'Scanner l’empreinte digitale'}
+                  {isScanningPrint ? (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-300 border-t-transparent" />
+                  ) : (
+                    <Fingerprint className="w-4 h-4" />
+                  )}
+                  {isScanningPrint
+                    ? 'En attente du capteur biométrique...'
+                    : 'Scanner l’empreinte digitale'}
                 </button>
 
+                {isScanningPrint && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-[11px] text-amber-200 space-y-1"
+                  >
+                    <p className="font-bold text-amber-300">
+                      ⏳ Validation en attente du serveur biométrique local
+                    </p>
+                    <p>
+                      Posez le doigt sur le lecteur. Aucune commande ne sera
+                      validée avant la réponse explicite du capteur.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleAnnulerAttente}
+                      className="text-amber-300 underline hover:text-amber-200 cursor-pointer"
+                    >
+                      Annuler l’attente
+                    </button>
+                  </div>
+                )}
+
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`p-2.5 rounded-xl text-xs font-medium text-center ${
-                    empreinteValidee
-                      ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
-                      : 'bg-slate-900 border border-slate-800 text-slate-400'
+                    printErreur
+                      ? 'bg-red-500/10 border border-red-500/30 text-red-300'
+                      : empreinteValidee
+                        ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
+                        : 'bg-slate-900 border border-slate-800 text-slate-400'
                   }`}
                 >
                   {printFeedback ||
@@ -570,7 +661,7 @@ export default function CaissePage() {
 
               <button
                 type="submit"
-                disabled={!empreinteValidee || !montantInput}
+                disabled={!empreinteValidee || !bonValide || isScanningPrint}
                 className="mt-auto w-full py-3.5 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500 cursor-pointer disabled:cursor-not-allowed"
               >
                 <CheckCircle2 className="w-4 h-4" />
@@ -578,7 +669,13 @@ export default function CaissePage() {
               </button>
 
               {statusMessage && (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs">
+                <div
+                  className={`p-3 rounded-xl text-xs ${
+                    statusErreur
+                      ? 'bg-red-500/10 border border-red-500/30 text-red-300'
+                      : 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300'
+                  }`}
+                >
                   {statusMessage}
                 </div>
               )}
@@ -616,6 +713,18 @@ export default function CaissePage() {
                     <span>SIAT : {bon.partEntreprise.toLocaleString()} FCFA</span>
                     <span>Client : {bon.partClient.toLocaleString()} FCFA</span>
                   </div>
+
+                  {bon.fingerStatus && (
+                    <span
+                      className={`self-start px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                        bon.fingerStatus === 'validated'
+                          ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
+                          : 'bg-amber-500/10 border border-amber-500/30 text-amber-300'
+                      }`}
+                    >
+                      {libelleStatutBiometrique(bon.fingerStatus)}
+                    </span>
+                  )}
 
                   <div className="flex justify-end gap-2 pt-1">
                     <button

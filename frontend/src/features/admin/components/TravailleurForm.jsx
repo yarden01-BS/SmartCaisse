@@ -89,9 +89,10 @@ export default function BeneficiaireForm({ beneficiaire, onSoumettre, onAnnuler 
             Authentification par empreinte digitale
           </div>
           <p className="text-xs text-slate-400">
-            L&apos;enrôlement de l&apos;empreinte est effectué par l&apos;agent biométrique
-            local après l&apos;enregistrement du bénéficiaire. Aucune capture faciale
-            n&apos;est utilisée.
+            Après l&apos;enregistrement, utilisez le menu du bénéficiaire puis
+            « Enrôler l&apos;empreinte ». L&apos;interface attend la réponse du capteur
+            local avant de marquer l&apos;empreinte comme validée. Aucune capture
+            faciale n&apos;est utilisée.
           </p>
         </div>
 

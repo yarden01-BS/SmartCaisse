@@ -8,6 +8,7 @@ import AdminSidebar from '../components/AdminSidebar';
 import ComptesListSection from '../components/ComptesListSection';
 import CompteForm from '../components/CompteForm';
 import BeneficiairesListe from '../components/TravailleursSection';
+import BeneficiairesEnAttenteSection from '../components/BeneficiairesEnAttenteSection';
 import BeneficiaireForm from '../components/TravailleurForm';
 import DialogModal from '../components/DialogModal';
 
@@ -88,7 +89,9 @@ export default function AdminPage() {
 
   const handleAjouterBeneficiaire = async (values) => {
     if (await gestionBeneficiaires.ajouterBeneficiaire(values)) {
-      setSousPage('beneficiaires-liste');
+      // Une nouvelle fiche reste en attente : l'enrôlement biométrique se fait
+      // depuis la section dédiée, sans ressaisir les informations.
+      setSousPage('beneficiaires-en-attente');
     }
   };
 
@@ -156,6 +159,19 @@ export default function AdminPage() {
               onSuspendre={gestionBeneficiaires.suspendreBeneficiaire}
               onReactiver={gestionBeneficiaires.reactiverBeneficiaire}
               onSupprimer={gestionBeneficiaires.supprimerBeneficiaire}
+              onEnrouler={gestionBeneficiaires.enrouler}
+              onAnnulerEnrolement={gestionBeneficiaires.annulerEnrolementEnCours}
+              enrolement={gestionBeneficiaires.enrolement}
+              chargement={gestionBeneficiaires.chargement}
+            />
+          )}
+
+          {sousPage === 'beneficiaires-en-attente' && (
+            <BeneficiairesEnAttenteSection
+              beneficiaires={gestionBeneficiaires.beneficiairesEnAttente}
+              onEnrouler={gestionBeneficiaires.enrouler}
+              onAnnulerEnrolement={gestionBeneficiaires.annulerEnrolementEnCours}
+              enrolement={gestionBeneficiaires.enrolement}
               chargement={gestionBeneficiaires.chargement}
             />
           )}

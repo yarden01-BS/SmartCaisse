@@ -188,7 +188,8 @@ async def perform_transaction(
         company_share=company_share,
         customer_share=customer_share,
         finger_status=FingerStatus.ENROLLING,
-        enroll_expires_at=now + timedelta(minutes=settings.ENROLL_EXPIRES_MINUTES),
+        enroll_expires_at=now
+        + timedelta(seconds=settings.FINGERPRINT_OPERATION_TIMEOUT_SECONDS),
         verification_attempts=0,
         created_at=now,
     )

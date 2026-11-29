@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   creerBeneficiaire,
   creerCompte,
+  demarrerEnrolement,
+  getBeneficiairesEnAttente,
+  getBeneficiairesValides,
   getComptes,
   loginAdmin,
   restoreAdminSession,
@@ -195,5 +198,99 @@ describe('admin/api', () => {
 
     await expect(supprimerCompte(12)).resolves.toBeNull();
     expect(fetch.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it('utilise la route dédiée aux bénéficiaires validés', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'token-123');
+    fetch.mockResolvedValueOnce(
+      json([
+        {
+          id: 1,
+          first_name: 'Jane',
+          last_name: 'Doe',
+          matricule: 'SIAT-001',
+          profession: 'Teacher',
+          situation: 'permanent',
+          is_active: true,
+          finger_status: 'validated',
+        },
+      ])
+    );
+
+    const liste = await getBeneficiairesValides();
+
+    expect(fetch.mock.calls[0][0]).toBe(
+      'http://localhost:8000/beneficiaries/validated?sort=recent'
+    );
+    expect(liste[0]).toMatchObject({ id: 1, fingerStatus: 'validated' });
+  });
+
+  it('utilise la route dédiée aux bénéficiaires en attente', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'token-123');
+    fetch.mockResolvedValueOnce(
+      json([
+        {
+          id: 2,
+          first_name: 'John',
+          last_name: 'Roe',
+          matricule: 'SIAT-002',
+          profession: 'Teacher',
+          situation: 'permanent',
+          is_active: true,
+          finger_status: 'failed',
+        },
+      ])
+    );
+
+    const liste = await getBeneficiairesEnAttente();
+
+    expect(fetch.mock.calls[0][0]).toBe(
+      'http://localhost:8000/beneficiaries/pending?sort=recent'
+    );
+    expect(liste[0]).toMatchObject({ id: 2, fingerStatus: 'failed' });
+  });
+
+  it('rafraîchit le jeton et relance la requête après un 401', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'expired');
+    fetch
+      .mockResolvedValueOnce(json({ detail: 'Invalid or expired token' }, 401))
+      .mockResolvedValueOnce(json({ access_token: 'fresh' }))
+      .mockResolvedValueOnce(json([]));
+
+    await expect(getBeneficiairesValides()).resolves.toEqual([]);
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      'http://localhost:8000/beneficiaries/validated?sort=recent',
+      'http://localhost:8000/auth/refresh',
+      'http://localhost:8000/beneficiaries/validated?sort=recent',
+    ]);
+    expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer expired');
+    expect(fetch.mock.calls[2][1].headers.Authorization).toBe('Bearer fresh');
+    expect(sessionStorage.getItem(TOKEN_KEY)).toBe('fresh');
+  });
+
+  it('remplace un 401 irrécupérable par un message de session expirée', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'expired');
+    fetch
+      .mockResolvedValueOnce(json({ detail: 'Invalid or expired token' }, 401))
+      .mockResolvedValueOnce(json({ detail: 'Invalid refresh token' }, 401));
+
+    await expect(getBeneficiairesValides()).rejects.toMatchObject({
+      status: 401,
+      message: expect.stringContaining('Session expirée'),
+    });
+    expect(sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
+  it('distingue un lecteur biométrique non connecté', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'token-123');
+    fetch.mockResolvedValueOnce(
+      json({ detail: 'No biometric agent is connected' }, 503)
+    );
+
+    await expect(demarrerEnrolement(9)).rejects.toMatchObject({
+      status: 503,
+      message: expect.stringContaining('Lecteur biométrique non connecté'),
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Edit3,
+  Fingerprint,
   MoreVertical,
   RotateCcw,
   Search,
@@ -9,9 +10,20 @@ import {
   X,
 } from 'lucide-react';
 import { normaliserMatricule } from '../utils';
+import EnrolementEnCours from './EnrolementEnCours';
 
 function libelleSituation(situation) {
   return situation === 'stagiare' ? 'Stagiaire' : 'Permanent';
+}
+
+function libelleEmpreinte(statut) {
+  return {
+    validated: 'Empreinte validée',
+    enrolling: 'En attente du capteur',
+    failed: 'Échec biométrique',
+    cancelled: 'Enrôlement annulé',
+    finger_pending: 'Empreinte non enrôlée',
+  }[statut] || 'Empreinte non enrôlée';
 }
 
 export default function BeneficiairesListe({
@@ -21,6 +33,9 @@ export default function BeneficiairesListe({
   onSuspendre,
   onReactiver,
   onSupprimer,
+  onEnrouler,
+  onAnnulerEnrolement,
+  enrolement = null,
   chargement = false,
 }) {
   const [recherche, setRecherche] = useState('');
@@ -67,10 +82,12 @@ export default function BeneficiairesListe({
     <div className="max-w-6xl mx-auto space-y-5">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h2 className="text-xl font-bold">Listes des bénéficiaires</h2>
+          <h2 className="text-xl font-bold">
+            Liste des bénéficiaires validés
+          </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Données chargées depuis l'API SmartCaisse. Recherchez, modifiez ou
-            supprimez un bénéficiaire.
+            Seuls les bénéficiaires dont l’empreinte a été confirmée par le
+            serveur biométrique apparaissent ici et chez le caissier.
           </p>
         </div>
         <button
@@ -81,6 +98,11 @@ export default function BeneficiairesListe({
           Nouveau bénéficiaire
         </button>
       </div>
+
+      <EnrolementEnCours
+        enrolement={enrolement}
+        onAnnuler={onAnnulerEnrolement}
+      />
 
       <div className="bg-slate-950/60 border border-slate-800 rounded-2xl p-3 space-y-2">
         <div className="flex flex-col sm:flex-row gap-3">
@@ -163,6 +185,15 @@ export default function BeneficiairesListe({
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/10 border border-blue-500/30 text-blue-400">
                       {libelleSituation(beneficiaire.situation)}
                     </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                        beneficiaire.fingerStatus === 'validated'
+                          ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
+                          : 'bg-slate-800 border border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      {libelleEmpreinte(beneficiaire.fingerStatus)}
+                    </span>
                     {!beneficiaire.isActive && (
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 border border-amber-500/30 text-amber-400">
                         Suspendu
@@ -189,6 +220,18 @@ export default function BeneficiairesListe({
 
                   {menuOuvertId === beneficiaire.id && (
                     <div className="absolute right-0 top-11 bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl z-20 py-2 w-44 text-left">
+                      <button
+                        onClick={() => {
+                          setMenuOuvertId(null);
+                          onEnrouler(beneficiaire);
+                        }}
+                        className="w-full px-4 py-2 text-left text-xs text-emerald-300 hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Fingerprint className="w-3.5 h-3.5 text-emerald-400" />
+                        {beneficiaire.fingerStatus === 'validated'
+                          ? 'Réenrôler l’empreinte'
+                          : 'Enrôler l’empreinte'}
+                      </button>
                       <button
                         onClick={() => {
                           setMenuOuvertId(null);

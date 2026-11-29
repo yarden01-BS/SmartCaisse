@@ -32,6 +32,16 @@ class EnrollmentConflictError(Exception):
     """Levée lorsqu'une autre ressource est déjà en cours d'enrôlement."""
 
 
+# Un bénéficiaire n'est utilisable que lorsque l'agent a confirmé son empreinte.
+VALIDATED_FINGER_STATUSES = (FingerStatus.VALIDATED,)
+PENDING_FINGER_STATUSES = (
+    FingerStatus.FINGER_PENDING,
+    FingerStatus.ENROLLING,
+    FingerStatus.FAILED,
+    FingerStatus.CANCELLED,
+)
+
+
 def _to_response(beneficiary: Beneficiary) -> BeneficiaryResponse:
     return BeneficiaryResponse.model_validate(beneficiary)
 
@@ -54,16 +64,51 @@ async def create(session: AsyncSession, data: BeneficiaryCreate) -> BeneficiaryR
         profession=data.profession,
         situation=data.situation,
         is_active=True,
+        # Aucune validation ni gabarit n'existe avant la réponse de l'agent.
+        finger_status=FingerStatus.FINGER_PENDING,
+        fingerprint_template=None,
+        enroll_expires_at=None,
     )
     return _to_response(await repository.add(beneficiary))
+
+
+async def _list_by_statuses(
+    session: AsyncSession,
+    sort: BeneficiarySort,
+    is_active: bool | None,
+    statuses: tuple[FingerStatus, ...] | None,
+) -> list[BeneficiaryResponse]:
+    repository = BeneficiaryRepository(session)
+    if statuses is None:
+        beneficiaries = await repository.list_all(sort, is_active)
+    else:
+        beneficiaries = await repository.list_by_finger_status(
+            sort, statuses, is_active
+        )
+    return [_to_response(beneficiary) for beneficiary in beneficiaries]
 
 
 async def list_all(
     session: AsyncSession, sort: BeneficiarySort, is_active: bool | None
 ) -> list[BeneficiaryResponse]:
     """Renvoie les employés (bénéficiaires) triés et filtrés selon la demande."""
-    beneficiaries = await BeneficiaryRepository(session).list_all(sort, is_active)
-    return [_to_response(beneficiary) for beneficiary in beneficiaries]
+    return await _list_by_statuses(session, sort, is_active, None)
+
+
+async def list_validated(
+    session: AsyncSession, sort: BeneficiarySort, is_active: bool | None
+) -> list[BeneficiaryResponse]:
+    """Renvoie uniquement les bénéficiaires dont l'empreinte est validée."""
+    return await _list_by_statuses(
+        session, sort, is_active, VALIDATED_FINGER_STATUSES
+    )
+
+
+async def list_pending(
+    session: AsyncSession, sort: BeneficiarySort, is_active: bool | None
+) -> list[BeneficiaryResponse]:
+    """Renvoie les bénéficiaires en attente ou en échec d'enrôlement."""
+    return await _list_by_statuses(session, sort, is_active, PENDING_FINGER_STATUSES)
 
 
 async def get(session: AsyncSession, beneficiary_id: int) -> BeneficiaryResponse:

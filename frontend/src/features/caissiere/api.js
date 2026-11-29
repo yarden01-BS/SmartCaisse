@@ -100,7 +100,9 @@ export function formaterBon(order) {
     prixTotal: order.amount,
     partEntreprise: transaction?.company_share ?? 0,
     partClient: transaction?.customer_share ?? 0,
-    paye: Boolean(transaction),
+    fingerStatus: transaction?.finger_status ?? null,
+    // Seule une transaction confirmée par le serveur biométrique est payée.
+    paye: transaction?.finger_status === 'validated',
   };
 }
 
@@ -210,6 +212,17 @@ export async function creerBon({ beneficiaryId, amount }) {
 
 export async function payerBon(orderId) {
   return apiRequest(`/cashier/purchase-orders/${orderId}/transactions`, {
+    method: 'POST',
+    authenticated: true,
+  });
+}
+
+export async function getTransaction(transactionId) {
+  return apiRequest(`/transactions/${transactionId}`, { authenticated: true });
+}
+
+export async function annulerTransaction(transactionId) {
+  return apiRequest(`/transactions/${transactionId}/cancel`, {
     method: 'POST',
     authenticated: true,
   });

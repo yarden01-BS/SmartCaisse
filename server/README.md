@@ -29,7 +29,11 @@ backend.
 
 ---
 
-## 1. Démarrage rapide (mode mock, sans matériel)
+## 1. Démarrage rapide (mode mock, tests sans matériel uniquement)
+
+> **Le mode `mock` ne lit aucun capteur.** Il ne doit jamais être utilisé pour
+> valider de vraies transactions ou de vrais bénéficiaires. Pour la caisse,
+> laissez `FINGERPRINT_MODE=real` (défaut).
 
 ### 1.1 Configuration
 
@@ -143,7 +147,7 @@ avec `python-dotenv`.
 | `AGENT_API_KEY` | Secret partagé envoyé comme `X-Agent-Key` ; doit correspondre au backend | *(obligatoire)* |
 | `BACKEND_URL` | URL de base du backend, utilisée pour déduire l'URL WebSocket | `http://localhost:8000` |
 | `AGENT_WS_URL` | URL WebSocket complète ; remplace la déduction depuis `BACKEND_URL` | déduite : `ws://…/agent/ws` ou `wss://…/agent/ws` |
-| `FINGERPRINT_MODE` | `mock` ou `real` | `mock` |
+| `FINGERPRINT_MODE` | `real` (capteur) ou `mock` (tests uniquement) | `real` |
 | `FINGERPRINT_MOCK_SCENARIO` | Comportement simulé (voir ci-dessous) | `success` |
 | `FINGERPRINT_MOCK_DELAY_MS` | Délai de capture artificiel en ms | `0` |
 | `AGENT_HEARTBEAT_INTERVAL_SECONDS` | Intervalle des messages JSON `ping` | `30` |
@@ -268,14 +272,26 @@ capteur réel** avant que la vérification ne réussisse.
    ```text
    INFO smartcaisse.agent: <id> [enroll] TEMPLATE CAPTURED (reader=RealFingerprintReader, template=NNN bytes) in 0.XXXs
    INFO smartcaisse.agent: Result <id> sent to backend: success
+   INFO smartcaisse.agent:
+   ============================================================
+     ENROLLMENT CONFIRMED: Jane Doe (#9)
+     Backend validated the fingerprint template (0.412s).
+   ============================================================
    ```
+
+   Ce dernier bloc est affiché en vert dans la console grâce à `colorama`,
+   avec le nom du bénéficiaire envoyé par le backend (ou `#id` si le nom est
+   absent). Sans réussite confirmée, aucun bloc vert n'apparaît.
 
 5. Vérifiez avec `GET /beneficiaries/{id}` que `finger_status` est passé à
    `validated`.
 
-Les nouveaux bénéficiaires créés en mode réel ont aussi besoin de l'étape 3 :
-le formulaire de création admin crée actuellement seulement l'enregistrement
-(`finger_pending`) ; le frontend n'appelle pas encore l'endpoint d'enrôlement.
+Les nouveaux bénéficiaires créés en mode réel restent `finger_pending` et
+apparaissent dans la section admin « Bénéficiaires en attente ». Le bouton
+« Enrôler l’empreinte » (ou « Réessayer l’enrôlement » après un échec) lance
+l'étape 3 sans ressaisir leurs informations. Sans réponse du capteur dans les
+15 secondes, le backend marque l'enrôlement `failed` ; aucun gabarit n'est
+enregistré et le bénéficiaire n'apparaît pas chez le caissier.
 
 ### 4.6 Tester une vérification réelle
 
@@ -313,6 +329,9 @@ uv run python src/references/test.py
 Mettez `FINGERPRINT_MODE=mock` dans le `.env` racine et redémarrez l'agent. Les
 gabarits réels restent en base de données ; le lecteur mock ignore le contenu de
 la référence, donc la vérification simulera à nouveau une correspondance.
+**Ne gardez pas ce mode pour la caisse** : les validations ne reposeraient sur
+aucune lecture physique. Les enrôlements créés en mode mock doivent être
+refaits en mode réel (§4.5).
 
 ---
 
@@ -353,12 +372,12 @@ uniquement**, jamais comme octets bruts.
 
 ```json
 {"type": "command", "request_id": "...", "operation": "enroll",
- "resource": {"kind": "beneficiary", "id": 5}, "timeout_ms": 120000, "payload": {}}
+ "resource": {"kind": "beneficiary", "id": 5}, "timeout_ms": 15000, "payload": {}}
 ```
 
 ```json
 {"type": "command", "request_id": "...", "operation": "verify",
- "resource": {"kind": "transaction", "id": 9}, "timeout_ms": 120000,
+ "resource": {"kind": "transaction", "id": 9}, "timeout_ms": 15000,
  "payload": {"reference_template": "<base64>"}}
 ```
 
@@ -442,7 +461,7 @@ La suite vérifie :
 | `UFS_Init a échoué` | DLL incompatible, DLL de support manquantes, ou Python 64 bits au lieu de 32 bits |
 | `NO FINGER` répété | Problème de positionnement du doigt/capteur ; essayez `src/references/test.py` |
 | `FINGERPRINT NO MATCH` avec un lecteur réel | Le bénéficiaire a été enrôlé en mode mock ; réenrôlez-le (§4.5) |
-| Opération bloquée en `enrolling` | Le backend a redémarré pendant l'opération ; la prochaine opération marque paresseusement les lignes obsolètes `failed` |
+| Opération bloquée en `enrolling` | Le backend a redémarré pendant l'opération ; la prochaine opération marque paresseusement les lignes obsolètes `failed`. Vérifiez aussi que l'agent envoie bien le résultat `timeout` après 15 s |
 
 ---
 
@@ -453,8 +472,8 @@ La suite vérifie :
 - Le gestionnaire d'opérations backend est **en mémoire** : il supporte un seul
   worker backend. Avec plusieurs workers, un store partagé (Redis/RabbitMQ)
   serait nécessaire — ce n'est pas implémenté.
-- Le frontend affiche encore l'ancien bouton d'empreinte simulée ; brancher le
-  flux de validation en une action et le polling de statut est une tâche
-  séparée.
+- Le frontend attend explicitement le statut renvoyé par le backend
+  (`enrolling` → `validated` / `failed` / `cancelled`) ; il n'existe plus de
+  validation simulée par minuteur.
 - L'agent n'écrit jamais dans la base de données et ne persiste jamais les
   gabarits.
