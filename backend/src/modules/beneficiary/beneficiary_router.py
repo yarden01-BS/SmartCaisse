@@ -38,6 +38,26 @@ async def list_beneficiaries(
     return await beneficiary_service.list_all(session, sort, is_active)
 
 
+@router.get("/validated", response_model=list[BeneficiaryResponse])
+async def list_validated_beneficiaries(
+    sort: BeneficiarySort = "recent",
+    is_active: bool | None = None,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> list[BeneficiaryResponse]:
+    """Liste les bénéficiaires utilisables (empreinte confirmée par l'agent)."""
+    return await beneficiary_service.list_validated(session, sort, is_active)
+
+
+@router.get("/pending", response_model=list[BeneficiaryResponse])
+async def list_pending_beneficiaries(
+    sort: BeneficiarySort = "recent",
+    is_active: bool | None = None,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> list[BeneficiaryResponse]:
+    """Liste les bénéficiaires en attente d'enrôlement ou en échec."""
+    return await beneficiary_service.list_pending(session, sort, is_active)
+
+
 @router.get("/{beneficiary_id}", response_model=BeneficiaryResponse)
 async def get_beneficiary(
     beneficiary_id: int,

@@ -1,10 +1,12 @@
 """Accès à la base de données pour les bénéficiaires."""
 
+from collections.abc import Sequence
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...db.base_repo import BaseRepository
-from ...db.models import Beneficiary
+from ...db.models import Beneficiary, FingerStatus
 from .beneficiary_schemas import BeneficiarySort
 
 
@@ -28,7 +30,18 @@ class BeneficiaryRepository(BaseRepository[Beneficiary]):
         self, sort: BeneficiarySort, is_active: bool | None
     ) -> list[Beneficiary]:
         """Liste les bénéficiaires, filtrés par statut et triés par date de création."""
+        return await self.list_by_finger_status(sort, None, is_active)
+
+    async def list_by_finger_status(
+        self,
+        sort: BeneficiarySort,
+        statuses: Sequence[FingerStatus] | None,
+        is_active: bool | None = None,
+    ) -> list[Beneficiary]:
+        """Liste les bénéficiaires dont le statut biométrique est demandé."""
         query = select(Beneficiary)
+        if statuses is not None:
+            query = query.where(Beneficiary.finger_status.in_(statuses))
         if is_active is not None:
             query = query.where(Beneficiary.is_active == is_active)
 

@@ -78,7 +78,7 @@ class RealFingerprintReader(FingerprintReader):
             return extraire_signature(chemin_bmp)
         except RuntimeError as exc:
             message = str(exc)
-            if "capture" in message.lower():
+            if "capture" in message.lower() or "tentatives" in message.lower():
                 raise NoFingerError(message) from exc
             raise FingerprintError(message) from exc
         finally:

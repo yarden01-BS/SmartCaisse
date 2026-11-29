@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { normaliserMatricule } from '../utils';
+import EnrolementEnCours from './EnrolementEnCours';
 
 function libelleSituation(situation) {
   return situation === 'stagiare' ? 'Stagiaire' : 'Permanent';
@@ -36,6 +37,7 @@ export default function BeneficiairesListe({
   onSupprimer,
   onEnroller,
   onAnnulerEnrolement,
+  enrolement = null,
   chargement = false,
 }) {
   const [recherche, setRecherche] = useState('');
@@ -82,10 +84,12 @@ export default function BeneficiairesListe({
     <div className="max-w-6xl mx-auto space-y-5">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h2 className="text-xl font-bold">Listes des bénéficiaires</h2>
+          <h2 className="text-xl font-bold">
+            Liste des bénéficiaires validés
+          </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Données chargées depuis l'API SmartCaisse. Recherchez, modifiez ou
-            supprimez un bénéficiaire.
+            Seuls les bénéficiaires dont l’empreinte a été confirmée par le
+            serveur biométrique apparaissent ici et chez le caissier.
           </p>
         </div>
         <button
@@ -96,6 +100,11 @@ export default function BeneficiairesListe({
           Nouveau bénéficiaire
         </button>
       </div>
+
+      <EnrolementEnCours
+        enrolement={enrolement}
+        onAnnuler={onAnnulerEnrolement}
+      />
 
       <div className="bg-slate-950/60 border border-slate-800 rounded-2xl p-3 space-y-2">
         <div className="flex flex-col sm:flex-row gap-3">

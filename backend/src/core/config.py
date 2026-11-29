@@ -16,7 +16,9 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool
     AGENT_API_KEY: str
     TEMPLATE_KEY: str
-    ENROLL_EXPIRES_MINUTES: int = 2
+    # Délai maximal d'une opération biométrique (enrôlement ou vérification).
+    # Passé ce délai sans réponse du capteur, la ressource passe en `failed`.
+    FINGERPRINT_OPERATION_TIMEOUT_SECONDS: int = 15
     # Délai sans message au-delà duquel la connexion de l'agent est considérée
     # comme perdue. Doit rester supérieur à la durée maximale d'une opération.
     AGENT_HEARTBEAT_TIMEOUT_SECONDS: int = 150

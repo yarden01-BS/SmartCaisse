@@ -1,4 +1,4 @@
-import { UserPlus, Users } from 'lucide-react';
+import { Fingerprint, UserPlus, Users } from 'lucide-react';
 
 const LIENS_COMPTES = [
   {
@@ -20,10 +20,17 @@ const LIENS_COMPTES = [
 const LIENS_BENEFICIAIRES = [
   {
     id: 'beneficiaires-liste',
-    label: 'Listes des bénéficiaires',
+    label: 'Bénéficiaires validés',
     Icon: Users,
     actif: ['beneficiaires-liste', 'beneficiaires-modifier'],
     couleur: 'bg-blue-600',
+  },
+  {
+    id: 'beneficiaires-en-attente',
+    label: 'Bénéficiaires en attente',
+    Icon: Fingerprint,
+    actif: ['beneficiaires-en-attente'],
+    couleur: 'bg-amber-600',
   },
   {
     id: 'beneficiaires-creer',

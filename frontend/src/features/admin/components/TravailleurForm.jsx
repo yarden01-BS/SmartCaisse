@@ -116,9 +116,11 @@ export default function BeneficiaireForm({ beneficiaire, onSoumettre, onAnnuler 
             Authentification par empreinte digitale
           </div>
           <p className="text-xs text-slate-400">
-            La capture démarre immédiatement après l&apos;enregistrement : posez le
-            doigt sur le lecteur biométrique quand l&apos;écran vous le demande.
-            Aucune capture faciale n&apos;est utilisée.
+            La capture est proposée juste après l&apos;enregistrement. Vous pouvez
+            aussi la relancer plus tard depuis le menu du bénéficiaire puis
+            « Enrôler l&apos;empreinte ». L&apos;interface attend la réponse du capteur
+            local avant de marquer l&apos;empreinte comme validée. Aucune capture
+            faciale n&apos;est utilisée.
           </p>
         </div>
 

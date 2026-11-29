@@ -34,7 +34,8 @@ from .agent_protocol import AgentError, AgentResult
 
 logger = logging.getLogger(__name__)
 
-OPERATION_TIMEOUT_SECONDS = settings.ENROLL_EXPIRES_MINUTES * 60
+MAX_ATTEMPTS = 3
+OPERATION_TIMEOUT_SECONDS = settings.FINGERPRINT_OPERATION_TIMEOUT_SECONDS
 RESULT_RETRY_ATTEMPTS = 40
 RESULT_RETRY_DELAY_SECONDS = 0.05
 
@@ -123,6 +124,11 @@ async def start_enrollment(
     session: AsyncSession, beneficiary: Beneficiary
 ) -> PendingOperation:
     """Passe le bénéficiaire en ``enrolling`` et envoie la commande d'enrôlement."""
+    logger.info(
+        "Requesting fingerprint enrollment for beneficiary %s (timeout=%ss)",
+        beneficiary.id,
+        OPERATION_TIMEOUT_SECONDS,
+    )
     beneficiary.finger_status = FingerStatus.ENROLLING
     beneficiary.enroll_expires_at = datetime.now(UTC) + timedelta(
         seconds=OPERATION_TIMEOUT_SECONDS
@@ -133,7 +139,10 @@ async def start_enrollment(
         "enroll",
         "beneficiary",
         beneficiary.id,
-        {},
+        {
+            "first_name": beneficiary.first_name,
+            "last_name": beneficiary.last_name,
+        },
         OPERATION_TIMEOUT_SECONDS,
     )
     _schedule_timeout(pending)
@@ -151,6 +160,11 @@ async def start_verification(
     if reference is None:
         raise AgentReferenceMissingError("Reference template not found")
 
+    logger.info(
+        "Requesting fingerprint verification for transaction %s (timeout=%ss)",
+        transaction.id,
+        OPERATION_TIMEOUT_SECONDS,
+    )
     pending = await operations.start(
         "verify",
         "transaction",

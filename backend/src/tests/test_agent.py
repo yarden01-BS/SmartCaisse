@@ -135,6 +135,11 @@ def test_failed_status_is_available() -> None:
     assert FingerStatus.FAILED.value == "failed"
 
 
+def test_operation_timeout_is_fifteen_seconds() -> None:
+    assert settings.FINGERPRINT_OPERATION_TIMEOUT_SECONDS == 15
+    assert agent_service.OPERATION_TIMEOUT_SECONDS == 15
+
+
 def test_cleanup_marks_stale_enrolling_as_failed() -> None:
     stale = SimpleNamespace(
         id=1,
@@ -239,6 +244,33 @@ def test_only_one_operation_at_a_time() -> None:
     asyncio.run(scenario())
 
 
+def test_start_enrollment_sends_the_configured_deadline() -> None:
+    async def scenario() -> None:
+        websocket = FakeWebSocket()
+        await operations.connect(websocket)
+        beneficiary = SimpleNamespace(
+            id=5,
+            first_name="Jane",
+            last_name="Doe",
+            finger_status=FingerStatus.FINGER_PENDING,
+            enroll_expires_at=None,
+            fingerprint_template=None,
+        )
+
+        await agent_service.start_enrollment(FakeSession(), beneficiary)
+        command = websocket.sent[0]
+
+        assert command["operation"] == "enroll"
+        assert command["payload"] == {"first_name": "Jane", "last_name": "Doe"}
+        assert command["timeout_ms"] == 15_000
+        assert beneficiary.finger_status is FingerStatus.ENROLLING
+        assert beneficiary.enroll_expires_at is not None
+
+        await agent_service.cancel_operation("beneficiary", beneficiary.id)
+
+    asyncio.run(scenario())
+
+
 def test_disconnect_returns_pending_operations() -> None:
     async def scenario() -> None:
         websocket = FakeWebSocket()
@@ -334,6 +366,33 @@ def test_apply_enroll_failure_marks_failed(
 
     assert outcome is agent_service.ApplyOutcome.APPLIED
     assert beneficiary.finger_status is FingerStatus.FAILED
+    assert beneficiary.enroll_expires_at is None
+
+
+def test_enrollment_timeout_marks_beneficiary_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    beneficiary = SimpleNamespace(
+        id=5,
+        finger_status=FingerStatus.ENROLLING,
+        enroll_expires_at=None,
+        fingerprint_template=None,
+    )
+
+    async def fake_beneficiary(session: Any, beneficiary_id: int) -> Any:
+        return beneficiary
+
+    monkeypatch.setattr(agent_service, "_get_beneficiary", fake_beneficiary)
+
+    outcome = asyncio.run(
+        agent_service.apply_result(
+            FakeSession(), make_pending(), make_result(status="timeout")
+        )
+    )
+
+    assert outcome is agent_service.ApplyOutcome.APPLIED
+    assert beneficiary.finger_status is FingerStatus.FAILED
+    assert beneficiary.fingerprint_template is None
     assert beneficiary.enroll_expires_at is None
 
 

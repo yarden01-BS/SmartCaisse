@@ -15,8 +15,8 @@ vi.mock('../api', () => ({
 vi.mock('../hooks/useCommandes', () => ({
   default: vi.fn(() => ({
     commandes: [],
-    preparerCommande: vi.fn(),
-    verifierCommande: vi.fn(),
+    ajouterCommande: vi.fn(),
+    annulerAttenteBiometrie: vi.fn(),
     recharger: vi.fn(),
   })),
 }));

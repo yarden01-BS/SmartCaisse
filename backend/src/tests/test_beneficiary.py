@@ -354,6 +354,10 @@ def test_service_create_sets_active(monkeypatch: pytest.MonkeyPatch) -> None:
     assert captured["entity"].is_active is True
     assert captured["entity"].first_name == "Jane"
     assert captured["entity"].matricule == "SA7206"
+    # Une création ne valide jamais une empreinte et ne stocke aucun gabarit.
+    assert captured["entity"].finger_status is FingerStatus.FINGER_PENDING
+    assert captured["entity"].fingerprint_template is None
+    assert captured["entity"].enroll_expires_at is None
     assert result.id == 6
 
 
@@ -480,6 +484,97 @@ def test_list_beneficiaries_old_and_inactive(
     assert received == {"sort": "old", "is_active": False}
 
 
+def test_list_validated_route_uses_dedicated_service(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    received: dict[str, Any] = {}
+
+    async def fake_list_validated(
+        session: Any, sort: str, is_active: bool | None
+    ) -> list[BeneficiaryResponse]:
+        received.update(sort=sort, is_active=is_active)
+        return [
+            sample_response(id=1, finger_status=FingerStatus.VALIDATED),
+        ]
+
+    monkeypatch.setattr(beneficiary_service, "list_validated", fake_list_validated)
+    response = client.get(
+        "/beneficiaries/validated?sort=old&is_active=false",
+        headers=auth_headers("admin"),
+    )
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [1]
+    assert received == {"sort": "old", "is_active": False}
+
+
+def test_list_pending_route_uses_dedicated_service(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    received: dict[str, Any] = {}
+
+    async def fake_list_pending(
+        session: Any, sort: str, is_active: bool | None
+    ) -> list[BeneficiaryResponse]:
+        received.update(sort=sort, is_active=is_active)
+        return [
+            sample_response(id=2, finger_status=FingerStatus.FAILED),
+        ]
+
+    monkeypatch.setattr(beneficiary_service, "list_pending", fake_list_pending)
+    response = client.get(
+        "/beneficiaries/pending?sort=recent&is_active=true",
+        headers=auth_headers("admin"),
+    )
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [2]
+    assert received == {"sort": "recent", "is_active": True}
+
+
+def test_validated_and_pending_routes_require_admin(client: TestClient) -> None:
+    headers = auth_headers("cashier")
+
+    assert client.get("/beneficiaries/validated", headers=headers).status_code == 403
+    assert client.get("/beneficiaries/pending", headers=headers).status_code == 403
+
+
+def test_service_list_validated_and_pending_pass_statuses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, tuple[FingerStatus, ...], bool | None]] = []
+
+    async def fake_list_by_finger_status(
+        self: Any,
+        sort: str,
+        statuses: list[FingerStatus] | None,
+        is_active: bool | None = None,
+    ) -> list[Any]:
+        calls.append((sort, tuple(statuses or ()), is_active))
+        return [make_beneficiary()]
+
+    monkeypatch.setattr(
+        BeneficiaryRepository, "list_by_finger_status", fake_list_by_finger_status
+    )
+
+    asyncio.run(beneficiary_service.list_validated(object(), "recent", True))
+    asyncio.run(beneficiary_service.list_pending(object(), "recent", True))
+
+    assert calls == [
+        ("recent", (FingerStatus.VALIDATED,), True),
+        (
+            "recent",
+            (
+                FingerStatus.FINGER_PENDING,
+                FingerStatus.ENROLLING,
+                FingerStatus.FAILED,
+                FingerStatus.CANCELLED,
+            ),
+            True,
+        ),
+    ]
+
+
 def test_service_list_all_maps_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     received: dict[str, Any] = {}
 
@@ -523,3 +618,21 @@ def test_repo_list_old_sorts_asc_without_filter() -> None:
     sql = str(session.statement)
     assert " WHERE " not in sql
     assert "ORDER BY beneficiaries.created_at ASC" in sql
+
+
+def test_repo_list_by_finger_status_filters_status() -> None:
+    session = FakeSession()
+    repository = BeneficiaryRepository(cast(AsyncSession, session))
+
+    asyncio.run(
+        repository.list_by_finger_status(
+            "recent",
+            [FingerStatus.FAILED, FingerStatus.CANCELLED],
+            True,
+        )
+    )
+
+    sql = str(session.statement)
+    assert "beneficiaries.finger_status IN" in sql
+    assert "beneficiaries.is_active" in sql
+    assert "ORDER BY beneficiaries.created_at DESC" in sql

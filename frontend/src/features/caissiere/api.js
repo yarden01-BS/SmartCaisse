@@ -90,15 +90,6 @@ function formaterClient(beneficiaire) {
   };
 }
 
-export function formaterTransaction(transaction) {
-  return {
-    id: transaction.id,
-    orderId: transaction.purchase_order_id,
-    fingerStatus: transaction.finger_status,
-    verificationAttempts: transaction.verification_attempts ?? 0,
-  };
-}
-
 export function formaterBon(order) {
   const transaction = order.transaction;
   return {
@@ -111,6 +102,7 @@ export function formaterBon(order) {
     partClient: transaction?.customer_share ?? 0,
     fingerStatus: transaction?.finger_status ?? null,
     verificationAttempts: transaction?.verification_attempts ?? 0,
+    // Seule une transaction confirmée par le serveur biométrique est payée.
     paye: transaction?.finger_status === 'validated',
   };
 }
@@ -220,27 +212,21 @@ export async function creerBon({ beneficiaryId, amount }) {
 }
 
 export async function payerBon(orderId) {
-  return formaterTransaction(
-    await apiRequest(`/cashier/purchase-orders/${orderId}/transactions`, {
-      method: 'POST',
-      authenticated: true,
-    })
-  );
+  return apiRequest(`/cashier/purchase-orders/${orderId}/transactions`, {
+    method: 'POST',
+    authenticated: true,
+  });
 }
 
 export async function getTransaction(transactionId) {
-  return formaterTransaction(
-    await apiRequest(`/transactions/${transactionId}`, { authenticated: true })
-  );
+  return apiRequest(`/transactions/${transactionId}`, { authenticated: true });
 }
 
 export async function annulerTransaction(transactionId) {
-  return formaterTransaction(
-    await apiRequest(`/transactions/${transactionId}/cancel`, {
-      method: 'POST',
-      authenticated: true,
-    })
-  );
+  return apiRequest(`/transactions/${transactionId}/cancel`, {
+    method: 'POST',
+    authenticated: true,
+  });
 }
 
 export async function getRapport(periode) {

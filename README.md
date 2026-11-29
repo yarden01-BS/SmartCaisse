@@ -35,7 +35,7 @@ Copy-Item .env.example .env
 .\dev.ps1 -Restart
 ```
 
-`dev.ps1` enchaîne automatiquement : vérification du `.env` (une clé `AGENT_API_KEY` de développement est générée si elle est vide), `docker compose up -d`, attente du healthcheck PostgreSQL, `uv sync`, `alembic upgrade head`, seed si la base est neuve, puis ouvre trois fenêtres : backend, frontend et agent biométrique (mode `mock` par défaut).
+`dev.ps1` enchaîne automatiquement : vérification du `.env` (une clé `AGENT_API_KEY` de développement est générée si elle est vide), `docker compose up -d`, attente du healthcheck PostgreSQL, `uv sync`, `alembic upgrade head`, seed si la base est neuve, puis ouvre trois fenêtres : backend, frontend et agent biométrique (mode `real` par défaut).
 
 | Service | Adresse |
 |---|---|
@@ -43,7 +43,7 @@ Copy-Item .env.example .env
 | API FastAPI / Swagger | `http://localhost:8000` · `http://localhost:8000/docs` |
 | Agent biométrique | WebSocket `ws://localhost:8000/agent/ws` |
 
-Pour utiliser le lecteur physique, passer `FINGERPRINT_MODE=real` dans le `.env` racine avant de lancer `.\dev.ps1` (voir [server/README.md](./server/README.md)).
+Le lecteur physique est utilisé par défaut (`FINGERPRINT_MODE=real`). Le mode `mock` est réservé aux tests sans matériel : il ne valide aucune empreinte réelle et ne doit pas être utilisé pour la caisse (voir [server/README.md](./server/README.md)).
 
 ### Installation détaillée (pas à pas)
 
@@ -89,19 +89,19 @@ Application : `http://localhost:5173`
 
 ### 5. Agent biométrique — depuis le dossier `server/` (troisième terminal)
 
-Le mode `mock` ne demande ni lecteur ni DLL et fonctionne sur tous les systèmes.
-Le mode `real` (lecteur Suprema BioMini 2) nécessite Windows et un Python 32 bits.
+Le mode `real` (lecteur Suprema BioMini 2, défaut) nécessite Windows et un Python 32 bits.
+Le mode `mock` ne demande ni lecteur ni DLL et fonctionne sur tous les systèmes, mais **ne doit jamais servir à valider de vraies transactions**.
 
 ```bash
 cd server
 uv sync
 
-# Mode mock (par défaut) : aucun matériel requis
+# Mode réel (défaut) : le capteur doit être branché
 uv run python src/ws_agent.py
 ```
 
-Pour utiliser le lecteur physique, définir `FINGERPRINT_MODE=real` dans le `.env`
-racine et installer le Python 32 bits : `uv python install cpython-3.12-windows-x86`.
+Pour un test sans matériel uniquement, définir `FINGERPRINT_MODE=mock` dans le `.env`
+racine. Pour le lecteur physique, installer le Python 32 bits : `uv python install cpython-3.12-windows-x86`.
 
 Pour tester le lecteur seul : `uv run python src/references/test.py` depuis `server/`.
 

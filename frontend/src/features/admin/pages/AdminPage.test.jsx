@@ -11,6 +11,8 @@ vi.mock('../api', () => ({
   logoutAdmin: vi.fn(),
   getComptes: vi.fn(),
   getBeneficiaires: vi.fn(),
+  getBeneficiairesEnAttente: vi.fn(),
+  getBeneficiairesValides: vi.fn(),
   creerCompte: vi.fn(),
   modifierCompte: vi.fn(),
   supprimerCompte: vi.fn(),
@@ -20,6 +22,8 @@ vi.mock('../api', () => ({
   reactiverBeneficiaire: vi.fn(),
   supprimerBeneficiaire: vi.fn(),
   getBeneficiaire: vi.fn(),
+  demarrerEnrolement: vi.fn(),
+  annulerEnrolement: vi.fn(),
   demarrerEnrolementBeneficiaire: vi.fn(),
   annulerEnrolementBeneficiaire: vi.fn(),
 }));
@@ -79,6 +83,29 @@ describe('AdminPage', () => {
     vi.mocked(api.logoutAdmin).mockResolvedValue();
     vi.mocked(api.getComptes).mockResolvedValue(comptes);
     vi.mocked(api.getBeneficiaires).mockResolvedValue(beneficiaires);
+    vi.mocked(api.getBeneficiairesValides).mockResolvedValue([
+      { ...beneficiaires[0], fingerStatus: 'validated' },
+    ]);
+    vi.mocked(api.getBeneficiairesEnAttente).mockResolvedValue([
+      {
+        ...beneficiaires[0],
+        id: 2,
+        matricule: 'SIAT-002',
+        fingerStatus: 'failed',
+      },
+    ]);
+    vi.mocked(api.getBeneficiaire).mockResolvedValue({
+      ...beneficiaires[0],
+      fingerStatus: 'validated',
+    });
+    vi.mocked(api.demarrerEnrolement).mockResolvedValue({
+      ...beneficiaires[0],
+      fingerStatus: 'enrolling',
+    });
+    vi.mocked(api.annulerEnrolement).mockResolvedValue({
+      ...beneficiaires[0],
+      fingerStatus: 'finger_pending',
+    });
     vi.mocked(api.creerBeneficiaire).mockResolvedValue({
       id: 2,
       matricule: 'SIAT-010',
@@ -120,7 +147,8 @@ describe('AdminPage', () => {
       await screen.findByPlaceholderText('admin@smartcaisse.com')
     ).toBeInTheDocument();
     expect(api.getComptes).not.toHaveBeenCalled();
-    expect(api.getBeneficiaires).not.toHaveBeenCalled();
+    expect(api.getBeneficiairesValides).not.toHaveBeenCalled();
+    expect(api.getBeneficiairesEnAttente).not.toHaveBeenCalled();
     expect(screen.queryByText('Chargement impossible')).not.toBeInTheDocument();
   });
 
@@ -151,7 +179,8 @@ describe('AdminPage', () => {
 
     expect(api.loginAdmin).toHaveBeenCalledTimes(1);
     expect(api.getComptes).toHaveBeenCalledTimes(1);
-    expect(api.getBeneficiaires).toHaveBeenCalledTimes(1);
+    expect(api.getBeneficiairesValides).toHaveBeenCalledTimes(1);
+    expect(api.getBeneficiairesEnAttente).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Chargement impossible')).not.toBeInTheDocument();
   });
 
@@ -164,7 +193,8 @@ describe('AdminPage', () => {
     ).toBeInTheDocument();
     expect(api.loginAdmin).not.toHaveBeenCalled();
     expect(api.getComptes).toHaveBeenCalledTimes(1);
-    expect(api.getBeneficiaires).toHaveBeenCalledTimes(1);
+    expect(api.getBeneficiairesValides).toHaveBeenCalledTimes(1);
+    expect(api.getBeneficiairesEnAttente).toHaveBeenCalledTimes(1);
   });
 
   it('signale une erreur de chargement uniquement après connexion', async () => {
@@ -204,6 +234,28 @@ describe('AdminPage', () => {
     expect(
       await screen.findByText('Bénéficiaire enregistré')
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: 'Bénéficiaires en attente d’enrôlement',
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('relance l’enrôlement depuis la section des bénéficiaires en attente', async () => {
+    renderAdminPage();
+    const user = await connecter();
+
+    await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
+    await user.click(
+      screen.getByRole('button', { name: 'Bénéficiaires en attente' })
+    );
+
+    const bouton = await screen.findByRole('button', {
+      name: 'Réessayer l’enrôlement',
+    });
+    await user.click(bouton);
+
+    expect(api.demarrerEnrolement).toHaveBeenCalledWith(2);
   });
 
   it('démarre la capture biométrique juste après la création', async () => {
@@ -240,9 +292,9 @@ describe('AdminPage', () => {
 
     await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
     await user.click(
-      screen.getByRole('button', { name: 'Listes des bénéficiaires' })
+      screen.getByRole('button', { name: 'Bénéficiaires validés' })
     );
-    await screen.findByRole('heading', { name: 'Listes des bénéficiaires' });
+    await screen.findByRole('heading', { name: 'Liste des bénéficiaires validés' });
 
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await user.click(screen.getByTitle('Options'));
