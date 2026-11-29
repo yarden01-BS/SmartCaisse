@@ -1,12 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  login,
-  getBeneficiaires,
-  restoreSession,
-  logout,
-  getTransaction,
-  annulerTransaction,
-} from '../api';
+import { login, getBeneficiaires, getTransaction, annulerTransaction } from '../api';
 import useCommandes from '../hooks/useCommandes';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -30,6 +23,9 @@ import {
   Phone,
   Calendar,
 } from 'lucide-react';
+
+const aujourdhuiStr = new Date().toISOString().slice(0, 10);
+const moisActuelStr = new Date().toISOString().slice(0, 7);
 
 function calculerRepartitionSiat(montantTotal) {
   const montant = parseFloat(montantTotal);
@@ -57,9 +53,6 @@ export default function CaissePage() {
   const { commandes, preparerCommande, verifierCommande, recharger } = useCommandes(
     Boolean(caissiere)
   );
-
-  const aujourdhuiStr = new Date().toISOString().slice(0, 10);
-  const moisActuelStr = new Date().toISOString().slice(0, 7);
 
   // Liste déroulante avec recherche
   const [dropdownOuvert, setDropdownOuvert] = useState(false);
@@ -601,8 +594,6 @@ export default function CaissePage() {
                                 setClientSelectionne(pers);
                                 setDropdownOuvert(false);
                                 setRechercheClient('');
-                                setEmpreinteValidee(false);
-                                setPrintFeedback('');
                                 setStatusMessage('');
                               }}
                               className={`w-full text-left px-3 py-2.5 rounded-xl text-xs flex justify-between items-center transition-colors cursor-pointer ${
