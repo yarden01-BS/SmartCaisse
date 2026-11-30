@@ -1,4 +1,4 @@
-import { Fingerprint, User, UserPlus, Users } from 'lucide-react';
+import { Fingerprint, ShieldCheck, User, UserPlus, Users } from 'lucide-react';
 
 const LIENS_COMPTES = [
   {
@@ -88,7 +88,14 @@ export default function AdminSidebar({ sousPage, onChangeSousPage }) {
             id: 'profil',
             label: 'Mon profil',
             Icon: User,
-            actif: ['profil'],
+            actif: ['profil', 'profil-modifier'],
+            couleur: 'bg-slate-700',
+          },
+          {
+            id: 'securite',
+            label: 'Sécurité',
+            Icon: ShieldCheck,
+            actif: ['securite'],
             couleur: 'bg-slate-700',
           },
         ]}

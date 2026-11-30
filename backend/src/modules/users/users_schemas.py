@@ -1,6 +1,6 @@
 """Schémas pour le profil de l'utilisateur authentifié."""
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from ...db.models import AccountType, Situation
 
@@ -33,3 +33,9 @@ class UserProfileResponse(BaseModel):
     role: AccountType
     is_active: bool
     profile: BeneficiaryProfile | CashierProfile | None = None
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8)
+    confirm_password: str = Field(min_length=8)

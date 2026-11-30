@@ -351,6 +351,18 @@ export async function getBeneficiairesNonLies() {
   return apiRequest('/admin/beneficiaries/unlinked', { authenticated: true });
 }
 
+export async function changerMotDePasse({ currentPassword, newPassword, confirmPassword }) {
+  return apiRequest('/me/password', {
+    method: 'POST',
+    authenticated: true,
+    body: {
+      current_password: currentPassword,
+      new_password: newPassword,
+      confirm_password: confirmPassword,
+    },
+  });
+}
+
 export async function modifierCompte(compte, motDePasse) {
   const body = {
     nom: compte.nom,

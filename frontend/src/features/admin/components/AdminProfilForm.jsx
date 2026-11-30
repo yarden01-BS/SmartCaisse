@@ -7,7 +7,6 @@ export default function AdminProfilForm({ compte, onSoumettre, onAnnuler }) {
     matricule: compte?.matricule ?? '',
     profession: compte?.profession ?? '',
     email: compte?.email ?? '',
-    motDePasse: '',
   });
 
   const maj = (champ) => (e) => setForm({ ...form, [champ]: e.target.value });
@@ -21,7 +20,6 @@ export default function AdminProfilForm({ compte, onSoumettre, onAnnuler }) {
       matricule: form.matricule,
       profession: form.profession,
       statut: compte?.statut ?? 'actif',
-      motDePasse: form.motDePasse,
     });
   };
 
@@ -91,16 +89,6 @@ export default function AdminProfilForm({ compte, onSoumettre, onAnnuler }) {
             value={compte?.role === 'Administrateur' ? 'Administrateur' : 'Caissière'}
             readOnly
             className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-slate-400 text-sm cursor-not-allowed"
-          />
-        </div>
-
-        <div>
-          <label className="block text-slate-400 mb-1">Nouveau mot de passe (optionnel)</label>
-          <input
-            type="password"
-            value={form.motDePasse}
-            onChange={maj('motDePasse')}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 text-sm"
           />
         </div>
 

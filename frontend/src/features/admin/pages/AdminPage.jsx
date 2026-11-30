@@ -9,6 +9,7 @@ import AdminSidebar from '../components/AdminSidebar';
 import ComptesListSection from '../components/ComptesListSection';
 import AdminProfilSection from '../components/AdminProfilSection';
 import AdminProfilForm from '../components/AdminProfilForm';
+import AdminSecurityForm from '../components/AdminSecurityForm';
 import CompteForm from '../components/CompteForm';
 import BeneficiairesListe from '../components/TravailleursSection';
 import BeneficiairesEnAttenteSection from '../components/BeneficiairesEnAttenteSection';
@@ -248,6 +249,12 @@ export default function AdminPage() {
                 }}
                 onAnnuler={() => setSousPage('profil')}
               />
+            </div>
+          )}
+
+          {sousPage === 'securite' && (
+            <div className="max-w-3xl mx-auto">
+              <AdminSecurityForm onAnnuler={() => setSousPage('profil')} />
             </div>
           )}
         </main>
