@@ -135,9 +135,9 @@ def test_failed_status_is_available() -> None:
     assert FingerStatus.FAILED.value == "failed"
 
 
-def test_operation_timeout_is_fifteen_seconds() -> None:
-    assert settings.FINGERPRINT_OPERATION_TIMEOUT_SECONDS == 15
-    assert agent_service.OPERATION_TIMEOUT_SECONDS == 15
+def test_operation_timeout_is_forty_five_seconds() -> None:
+    assert settings.FINGERPRINT_OPERATION_TIMEOUT_SECONDS == 45
+    assert agent_service.OPERATION_TIMEOUT_SECONDS == 45
 
 
 def test_cleanup_marks_stale_enrolling_as_failed() -> None:
@@ -262,7 +262,7 @@ def test_start_enrollment_sends_the_configured_deadline() -> None:
 
         assert command["operation"] == "enroll"
         assert command["payload"] == {"first_name": "Jane", "last_name": "Doe"}
-        assert command["timeout_ms"] == 15_000
+        assert command["timeout_ms"] == 45_000
         assert beneficiary.finger_status is FingerStatus.ENROLLING
         assert beneficiary.enroll_expires_at is not None
 

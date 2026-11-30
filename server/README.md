@@ -290,7 +290,7 @@ Les nouveaux bénéficiaires créés en mode réel restent `finger_pending` et
 apparaissent dans la section admin « Bénéficiaires en attente ». Le bouton
 « Enrôler l’empreinte » (ou « Réessayer l’enrôlement » après un échec) lance
 l'étape 3 sans ressaisir leurs informations. Sans réponse du capteur dans les
-15 secondes, le backend marque l'enrôlement `failed` ; aucun gabarit n'est
+45 secondes, le backend marque l'enrôlement `failed` ; aucun gabarit n'est
 enregistré et le bénéficiaire n'apparaît pas chez le caissier.
 
 ### 4.6 Tester une vérification réelle
@@ -461,7 +461,7 @@ La suite vérifie :
 | `UFS_Init a échoué` | DLL incompatible, DLL de support manquantes, ou Python 64 bits au lieu de 32 bits |
 | `NO FINGER` répété | Problème de positionnement du doigt/capteur ; essayez `src/references/test.py` |
 | `FINGERPRINT NO MATCH` avec un lecteur réel | Le bénéficiaire a été enrôlé en mode mock ; réenrôlez-le (§4.5) |
-| Opération bloquée en `enrolling` | Le backend a redémarré pendant l'opération ; la prochaine opération marque paresseusement les lignes obsolètes `failed`. Vérifiez aussi que l'agent envoie bien le résultat `timeout` après 15 s |
+| Opération bloquée en `enrolling` | Le backend a redémarré pendant l'opération ; la prochaine opération marque paresseusement les lignes obsolètes `failed`. Vérifiez aussi que l'agent envoie bien le résultat `timeout` après 45 s |
 
 ---
 

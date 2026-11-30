@@ -359,7 +359,7 @@ Corps de création :
 Un bénéficiaire n'est jamais valide à la création : il reste dans
 `/beneficiaries/pending` jusqu'à ce que l'agent biométrique confirme la capture.
 L'enrôlement est lancé par `POST /beneficiaries/{id}/start-enrollment` ; sans
-réponse du capteur dans `FINGERPRINT_OPERATION_TIMEOUT_SECONDS` (15 s par
+réponse du capteur dans `FINGERPRINT_OPERATION_TIMEOUT_SECONDS` (45 s par
 défaut), le statut passe automatiquement à `failed`. La liste
 `/beneficiaries/validated` et la liste du caissier n'exposent que les empreintes
 confirmées.

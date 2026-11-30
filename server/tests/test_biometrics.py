@@ -61,9 +61,9 @@ class ContractParityTests(unittest.TestCase):
         with patch.dict("os.environ", {"AGENT_API_KEY": "test-key"}, clear=True):
             self.assertEqual(_settings()["mode"], "real")
 
-    def test_agent_defaults_to_a_fifteen_second_deadline(self) -> None:
+    def test_agent_defaults_to_a_forty_five_second_deadline(self) -> None:
         with patch.dict("os.environ", {}, clear=True):
-            self.assertEqual(_operation_timeout_seconds(), 15.0)
+            self.assertEqual(_operation_timeout_seconds(), 45.0)
 
     def test_factory_uses_configured_dll_paths(self) -> None:
         with patch.dict(

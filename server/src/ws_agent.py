@@ -73,7 +73,7 @@ def _settings() -> dict[str, Any]:
 
 def _operation_timeout_seconds() -> float:
     """Délai par défaut d'une commande si le backend n'en envoie aucun."""
-    return max(float(os.getenv("FINGERPRINT_OPERATION_TIMEOUT_SECONDS", "15")), 0.001)
+    return max(float(os.getenv("FINGERPRINT_OPERATION_TIMEOUT_SECONDS", "45")), 0.001)
 
 
 def _error_result(
