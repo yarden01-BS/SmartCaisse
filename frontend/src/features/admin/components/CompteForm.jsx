@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getBeneficiairesNonLies, getCaissiersNonLies } from '../api';
+import Select from '../../../components/Select';
 
 export default function CompteForm({ compte, onSoumettre, onAnnuler }) {
   const estModification = Boolean(compte);
@@ -72,31 +73,28 @@ export default function CompteForm({ compte, onSoumettre, onAnnuler }) {
           <>
             <div>
               <label className="block text-slate-400 mb-1">Type de profil</label>
-              <select
+              <Select
                 value={form.typeProfil}
-                onChange={maj('typeProfil')}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-white text-sm cursor-pointer"
-              >
-                <option value="beneficiaire">Bénéficiaire (admin)</option>
-                <option value="cashier">Caissier</option>
-              </select>
+                onChange={(v) => setForm((f) => ({ ...f, typeProfil: v }))}
+                options={[
+                  { value: 'beneficiaire', label: 'Bénéficiaire (admin)' },
+                  { value: 'cashier', label: 'Caissier' },
+                ]}
+              />
             </div>
 
             <div>
               <label className="block text-slate-400 mb-1">Profil</label>
-              <select
+              <Select
                 value={form.profilId}
-                onChange={maj('profilId')}
+                onChange={(v) => setForm((f) => ({ ...f, profilId: v }))}
                 disabled={chargement}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-white text-sm cursor-pointer disabled:opacity-60"
-              >
-                <option value="">Sélectionner un profil</option>
-                {profils.map((profil) => (
-                  <option key={profil.id} value={profil.id}>
-                    {profil.prenom ?? profil.first_name} {profil.nom ?? profil.last_name}
-                  </option>
-                ))}
-              </select>
+                placeholder="Sélectionner un profil"
+                options={profils.map((profil) => ({
+                  value: profil.id,
+                  label: `${profil.prenom ?? profil.first_name} ${profil.nom ?? profil.last_name}`,
+                }))}
+              />
             </div>
           </>
         )}
@@ -114,14 +112,14 @@ export default function CompteForm({ compte, onSoumettre, onAnnuler }) {
         {estModification && (
           <div>
             <label className="block text-slate-400 mb-1">Statut</label>
-            <select
+            <Select
               value={form.statut}
-              onChange={maj('statut')}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-white text-sm cursor-pointer"
-            >
-              <option value="actif">Actif</option>
-              <option value="suspendu">Suspendu</option>
-            </select>
+              onChange={(v) => setForm((f) => ({ ...f, statut: v }))}
+              options={[
+                { value: 'actif', label: 'Actif' },
+                { value: 'suspendu', label: 'Suspendu' },
+              ]}
+            />
           </div>
         )}
 

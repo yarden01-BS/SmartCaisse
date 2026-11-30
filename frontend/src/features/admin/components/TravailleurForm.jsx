@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Building2, CheckCircle2, Fingerprint, Hash, Save } from 'lucide-react';
+import Select from '../../../components/Select';
 
 export default function BeneficiaireForm({ beneficiaire, onSoumettre, onAnnuler }) {
   const estModification = Boolean(beneficiaire);
@@ -100,14 +101,14 @@ export default function BeneficiaireForm({ beneficiaire, onSoumettre, onAnnuler 
 
         <div>
           <label className="block text-slate-400 mb-1">Situation</label>
-          <select
+          <Select
             value={form.situation}
-            onChange={maj('situation')}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-white text-sm cursor-pointer"
-          >
-            <option value="permanent">Permanent</option>
-            <option value="stagiare">Stagiaire</option>
-          </select>
+            onChange={(v) => setForm((f) => ({ ...f, situation: v }))}
+            options={[
+              { value: 'permanent', label: 'Permanent' },
+              { value: 'stagiare', label: 'Stagiaire' },
+            ]}
+          />
         </div>
 
         <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-2">

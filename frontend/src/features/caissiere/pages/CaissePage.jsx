@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Select from '../../../components/Select';
 import { login, getBeneficiaires } from '../api';
 import useCommandes from '../hooks/useCommandes';
 import { useNavigate } from 'react-router-dom';
@@ -1015,14 +1016,14 @@ export default function CaissePage() {
 
             <div>
               <label className="block text-xs text-slate-400 mb-1">Format</label>
-              <select
+              <Select
                 value={emailFormat}
-                onChange={(e) => setEmailFormat(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 pr-8 text-xs text-white"
-              >
-                <option value="pdf">PDF (.pdf)</option>
-                <option value="excel">Excel (.xlsx / .csv)</option>
-              </select>
+                onChange={setEmailFormat}
+                options={[
+                  { value: 'pdf', label: 'PDF (.pdf)' },
+                  { value: 'excel', label: 'Excel (.xlsx / .csv)' },
+                ]}
+              />
             </div>
 
             {emailConfirmation && (

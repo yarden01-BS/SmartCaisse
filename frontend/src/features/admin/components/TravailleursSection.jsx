@@ -9,6 +9,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import Select from '../../../components/Select';
 import { normaliserMatricule } from '../utils';
 import EnrolementEnCours from './EnrolementEnCours';
 
@@ -129,15 +130,14 @@ export default function BeneficiairesListe({
             )}
           </div>
 
-          <select
+          <Select
             value={critere}
-            onChange={(e) => setCritere(e.target.value)}
-            title="Critère de recherche"
-            className="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-sm text-white cursor-pointer focus:outline-none focus:border-blue-500"
-          >
-            <option value="nom">Rechercher par nom (défaut)</option>
-            <option value="matricule">Rechercher par matricule</option>
-          </select>
+            onChange={setCritere}
+            options={[
+              { value: 'nom', label: 'Rechercher par nom (défaut)' },
+              { value: 'matricule', label: 'Rechercher par matricule' },
+            ]}
+          />
         </div>
 
         <p className="text-[11px] text-slate-500 px-1">
