@@ -108,6 +108,8 @@ function formaterAdmin(user) {
     role: user.role,
     prenom,
     nom: [prenom, nom].filter(Boolean).join(' ').trim() || user.email,
+    matricule: user.profile?.matricule ?? '',
+    profession: user.profile?.profession ?? '',
   };
 }
 
@@ -131,6 +133,8 @@ function formaterCompte(compte) {
     nom: compte.nom,
     prenom: compte.prenom,
     email: compte.email,
+    matricule: compte.matricule ?? '',
+    profession: compte.profession ?? '',
     role: compte.role === 'admin' ? 'Administrateur' : 'Caissière',
     statut: compte.is_active ? 'actif' : 'suspendu',
   };
@@ -310,20 +314,41 @@ export async function getComptes() {
   return comptes.map(formaterCompte);
 }
 
-export async function creerCompte({ nom, email, motDePasse, role, statut }) {
+export async function creerCompte({ profileType, profileId, email, motDePasse, statut }) {
   return formaterCompte(
     await apiRequest('/admin/accounts', {
       method: 'POST',
       authenticated: true,
       body: {
-        nom: nom.trim(),
+        profile_type: profileType,
+        profile_id: profileId,
         email: email.trim().toLowerCase(),
         password: motDePasse,
-        role: role === 'Administrateur' ? 'admin' : 'cashier',
         is_active: statut !== 'suspendu',
       },
     })
   );
+}
+
+export async function creerCaissier({ prenom, nom, societe, actif }) {
+  return apiRequest('/admin/cashiers', {
+    method: 'POST',
+    authenticated: true,
+    body: {
+      first_name: prenom.trim(),
+      last_name: nom.trim(),
+      company: societe.trim(),
+      is_active: actif !== false,
+    },
+  });
+}
+
+export async function getCaissiersNonLies() {
+  return apiRequest('/admin/cashiers/unlinked', { authenticated: true });
+}
+
+export async function getBeneficiairesNonLies() {
+  return apiRequest('/admin/beneficiaries/unlinked', { authenticated: true });
 }
 
 export async function modifierCompte(compte, motDePasse) {
@@ -332,6 +357,8 @@ export async function modifierCompte(compte, motDePasse) {
     email: compte.email,
     is_active: compte.statut !== 'suspendu',
   };
+  if (compte.matricule) body.matricule = compte.matricule;
+  if (compte.profession) body.profession = compte.profession;
   if (motDePasse) body.password = motDePasse;
 
   return formaterCompte(

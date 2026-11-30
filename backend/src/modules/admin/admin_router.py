@@ -6,7 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...db.session import get_session
 from ..auth.auth_deps import require_admin
 from . import admin_service
-from .admin_schemas import AccountCreate, AccountResponse, AccountUpdate
+from .admin_schemas import (
+    AccountCreate,
+    AccountResponse,
+    AccountUpdate,
+    CashierCreate,
+    CashierResponse,
+)
+from ..beneficiary.beneficiary_schemas import BeneficiaryResponse
 
 router = APIRouter(
     prefix="/admin",
@@ -43,6 +50,44 @@ async def create_account(
         return await admin_service.create(session, data)
     except admin_service.EmailAlreadyExistsError as exc:
         raise _email_conflict(exc) from exc
+
+
+@router.post(
+    "/cashiers", response_model=CashierResponse, status_code=status.HTTP_201_CREATED
+)
+async def create_cashier(
+    data: CashierCreate,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> CashierResponse:
+    return await admin_service.create_cashier(session, data)
+
+
+@router.get("/cashiers/unlinked", response_model=list[CashierResponse])
+async def list_unlinked_cashiers(
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> list[CashierResponse]:
+    cashiers = await admin_service.list_unlinked_cashiers(session)
+    return [
+        CashierResponse(
+            id=c.id,
+            first_name=c.first_name,
+            last_name=c.last_name,
+            company=c.company,
+            is_active=c.is_active,
+            has_account=False,
+        )
+        for c in cashiers
+    ]
+
+
+@router.get("/beneficiaries/unlinked", response_model=list[BeneficiaryResponse])
+async def list_unlinked_beneficiaries(
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> list[BeneficiaryResponse]:
+    from ..beneficiary import beneficiary_service
+
+    beneficiaries = await admin_service.list_unlinked_beneficiaries(session)
+    return [beneficiary_service._to_response(b) for b in beneficiaries]
 
 
 @router.patch("/accounts/{account_id}", response_model=AccountResponse)

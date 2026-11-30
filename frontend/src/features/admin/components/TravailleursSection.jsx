@@ -133,7 +133,7 @@ export default function BeneficiairesListe({
             value={critere}
             onChange={(e) => setCritere(e.target.value)}
             title="Critère de recherche"
-            className="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white cursor-pointer focus:outline-none focus:border-blue-500"
+            className="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-sm text-white cursor-pointer focus:outline-none focus:border-blue-500"
           >
             <option value="nom">Rechercher par nom (défaut)</option>
             <option value="matricule">Rechercher par matricule</option>

@@ -11,6 +11,7 @@ class BeneficiaryProfile(BaseModel):
     id: int
     first_name: str
     last_name: str
+    matricule: str
     profession: str
     situation: Situation
     is_active: bool

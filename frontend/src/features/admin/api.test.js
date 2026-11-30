@@ -55,6 +55,8 @@ describe('admin/api', () => {
       role: 'admin',
       prenom: 'Danielle',
       nom: 'Danielle Johnson',
+      matricule: '',
+      profession: '',
     });
     expect(sessionStorage.getItem(TOKEN_KEY)).toBe('token-123');
 
@@ -113,6 +115,8 @@ describe('admin/api', () => {
         statut: 'actif',
         nom: 'Danielle Johnson',
         prenom: 'Danielle',
+        matricule: '',
+        profession: '',
       },
     ]);
     expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');

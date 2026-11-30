@@ -103,7 +103,7 @@ export default function BeneficiaireForm({ beneficiaire, onSoumettre, onAnnuler 
           <select
             value={form.situation}
             onChange={maj('situation')}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white text-sm cursor-pointer"
+            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-white text-sm cursor-pointer"
           >
             <option value="permanent">Permanent</option>
             <option value="stagiare">Stagiaire</option>

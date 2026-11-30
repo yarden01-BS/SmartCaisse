@@ -77,17 +77,17 @@ def test_create_account(
         "/admin/accounts",
         headers=auth_headers("admin"),
         json={
-            "nom": "Nadia Malonga",
+            "profile_type": "cashier",
+            "profile_id": 1,
             "email": "nadia@siat.cg",
             "password": "secret",
-            "role": "cashier",
             "is_active": True,
         },
     )
 
     assert response.status_code == 201
     assert response.json()["nom"] == "Nadia Malonga"
-    assert received["data"].role == "cashier"
+    assert received["data"].profile_type == "cashier"
 
 
 def test_create_account_conflict(
@@ -101,10 +101,10 @@ def test_create_account_conflict(
         "/admin/accounts",
         headers=auth_headers("admin"),
         json={
-            "nom": "Nadia Malonga",
+            "profile_type": "cashier",
+            "profile_id": 1,
             "email": "nadia@siat.cg",
             "password": "secret",
-            "role": "cashier",
         },
     )
 

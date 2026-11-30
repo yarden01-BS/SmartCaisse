@@ -39,7 +39,7 @@ async def seed() -> None:
         admin_beneficiary = Beneficiary(
             first_name="Admin",
             last_name="SmartCaisse",
-            matricule="SIAT-001",
+            matricule="AD0001",
             profession="Administration",
             situation=Situation.PERMANENT,
             is_active=True,

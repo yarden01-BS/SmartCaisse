@@ -1,4 +1,4 @@
-import { Fingerprint, UserPlus, Users } from 'lucide-react';
+import { Fingerprint, User, UserPlus, Users } from 'lucide-react';
 
 const LIENS_COMPTES = [
   {
@@ -57,8 +57,8 @@ function GroupeLiens({ titre, liens, sousPage, onChangeSousPage, avecBordure }) 
               : 'text-slate-300 hover:bg-slate-800'
           }`}
         >
-          <Icon className="w-4 h-4" />
-          {label}
+          <Icon className="w-4 h-4 shrink-0" />
+          <span className="text-left leading-tight">{label}</span>
         </button>
       ))}
     </div>
@@ -77,6 +77,21 @@ export default function AdminSidebar({ sousPage, onChangeSousPage }) {
       <GroupeLiens
         titre="Gestion des bénéficiaires"
         liens={LIENS_BENEFICIAIRES}
+        sousPage={sousPage}
+        onChangeSousPage={onChangeSousPage}
+        avecBordure
+      />
+      <GroupeLiens
+        titre="Profil"
+        liens={[
+          {
+            id: 'profil',
+            label: 'Mon profil',
+            Icon: User,
+            actif: ['profil'],
+            couleur: 'bg-slate-700',
+          },
+        ]}
         sousPage={sousPage}
         onChangeSousPage={onChangeSousPage}
         avecBordure

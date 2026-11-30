@@ -5,8 +5,10 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sqlalchemy import or_
+
 from ...db.base_repo import BaseRepository
-from ...db.models import Beneficiary, FingerStatus
+from ...db.models import Account, AccountType, Beneficiary, FingerStatus
 from .beneficiary_schemas import BeneficiarySort
 
 
@@ -37,9 +39,14 @@ class BeneficiaryRepository(BaseRepository[Beneficiary]):
         sort: BeneficiarySort,
         statuses: Sequence[FingerStatus] | None,
         is_active: bool | None = None,
+        exclude_admin_accounts: bool = False,
     ) -> list[Beneficiary]:
         """Liste les bénéficiaires dont le statut biométrique est demandé."""
         query = select(Beneficiary)
+        if exclude_admin_accounts:
+            query = query.outerjoin(Account, Account.beneficiary_id == Beneficiary.id).where(
+                or_(Account.id.is_(None), Account.role != AccountType.ADMIN)
+            )
         if statuses is not None:
             query = query.where(Beneficiary.finger_status.in_(statuses))
         if is_active is not None:

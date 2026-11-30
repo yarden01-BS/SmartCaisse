@@ -549,6 +549,7 @@ def test_service_list_validated_and_pending_pass_statuses(
         sort: str,
         statuses: list[FingerStatus] | None,
         is_active: bool | None = None,
+        exclude_admin_accounts: bool = False,
     ) -> list[Any]:
         calls.append((sort, tuple(statuses or ()), is_active))
         return [make_beneficiary()]

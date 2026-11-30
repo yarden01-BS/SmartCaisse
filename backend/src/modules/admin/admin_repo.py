@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ...db.base_repo import BaseRepository
-from ...db.models import Account
+from ...db.models import Account, Beneficiary, Cashier
 
 
 class AdminRepository(BaseRepository[Account]):
@@ -33,3 +33,31 @@ class AdminRepository(BaseRepository[Account]):
             select(Account).where(Account.email == email)
         )
         return result.scalars().first()
+
+    async def get_beneficiary(self, beneficiary_id: int) -> Beneficiary | None:
+        result = await self._session.execute(
+            select(Beneficiary).where(Beneficiary.id == beneficiary_id)
+        )
+        return result.scalars().first()
+
+    async def get_cashier(self, cashier_id: int) -> Cashier | None:
+        result = await self._session.execute(
+            select(Cashier).where(Cashier.id == cashier_id)
+        )
+        return result.scalars().first()
+
+    async def list_unlinked_beneficiaries(self) -> list[Beneficiary]:
+        result = await self._session.execute(
+            select(Beneficiary).outerjoin(Account, Account.beneficiary_id == Beneficiary.id).where(
+                Account.id.is_(None)
+            )
+        )
+        return list(result.scalars().all())
+
+    async def list_unlinked_cashiers(self) -> list[Cashier]:
+        result = await self._session.execute(
+            select(Cashier).outerjoin(Account, Account.cashier_id == Cashier.id).where(
+                Account.id.is_(None)
+            )
+        )
+        return list(result.scalars().all())

@@ -7,6 +7,8 @@ import AdminLoginScreen from '../components/AdminLoginScreen';
 import AdminHeader from '../components/AdminHeader';
 import AdminSidebar from '../components/AdminSidebar';
 import ComptesListSection from '../components/ComptesListSection';
+import AdminProfilSection from '../components/AdminProfilSection';
+import AdminProfilForm from '../components/AdminProfilForm';
 import CompteForm from '../components/CompteForm';
 import BeneficiairesListe from '../components/TravailleursSection';
 import BeneficiairesEnAttenteSection from '../components/BeneficiairesEnAttenteSection';
@@ -72,6 +74,16 @@ export default function AdminPage() {
   const ouvrirModificationCompte = (compte) => {
     setEditCompte({ ...compte });
     setSousPage('comptes-modifier');
+  };
+
+  const ouvrirModificationProfil = () => {
+    const compte = gestionComptes.comptes.find(
+      (item) => item.id === adminUser?.accountId
+    );
+    if (compte) {
+      setEditCompte({ ...compte });
+      setSousPage('profil-modifier');
+    }
   };
 
   const handleCreerCompte = async (values) => {
@@ -213,6 +225,28 @@ export default function AdminPage() {
                 beneficiaire={editBeneficiaire}
                 onSoumettre={handleModifierBeneficiaire}
                 onAnnuler={() => setSousPage('beneficiaires-liste')}
+              />
+            </div>
+          )}
+
+          {sousPage === 'profil' && adminUser && (
+            <AdminProfilSection
+              adminUser={adminUser}
+              onLogout={handleLogout}
+              onModifier={ouvrirModificationProfil}
+            />
+          )}
+
+          {sousPage === 'profil-modifier' && editCompte && (
+            <div className="max-w-3xl mx-auto">
+              <AdminProfilForm
+                compte={editCompte}
+                onSoumettre={async (values) => {
+                  if (await gestionComptes.modifierCompte(values)) {
+                    setSousPage('profil');
+                  }
+                }}
+                onAnnuler={() => setSousPage('profil')}
               />
             </div>
           )}

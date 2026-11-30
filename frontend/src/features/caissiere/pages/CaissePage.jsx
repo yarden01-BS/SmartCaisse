@@ -998,7 +998,7 @@ export default function CaissePage() {
                 placeholder="ex: comptabilite@siat.cg"
                 value={emailDestinataire}
                 onChange={(e) => setEmailDestinataire(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 pr-8 text-xs text-white"
               />
             </div>
 
@@ -1009,7 +1009,7 @@ export default function CaissePage() {
                 required
                 value={emailObjet}
                 onChange={(e) => setEmailObjet(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 pr-8 text-xs text-white"
               />
             </div>
 
@@ -1018,7 +1018,7 @@ export default function CaissePage() {
               <select
                 value={emailFormat}
                 onChange={(e) => setEmailFormat(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 pr-8 text-xs text-white"
               >
                 <option value="pdf">PDF (.pdf)</option>
                 <option value="excel">Excel (.xlsx / .csv)</option>

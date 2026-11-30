@@ -99,9 +99,11 @@ async def list_validated(
     session: AsyncSession, sort: BeneficiarySort, is_active: bool | None
 ) -> list[BeneficiaryResponse]:
     """Renvoie uniquement les bénéficiaires dont l'empreinte est validée."""
-    return await _list_by_statuses(
-        session, sort, is_active, VALIDATED_FINGER_STATUSES
+    repository = BeneficiaryRepository(session)
+    beneficiaries = await repository.list_by_finger_status(
+        sort, VALIDATED_FINGER_STATUSES, is_active, exclude_admin_accounts=True
     )
+    return [_to_response(beneficiary) for beneficiary in beneficiaries]
 
 
 async def list_pending(

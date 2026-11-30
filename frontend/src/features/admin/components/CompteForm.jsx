@@ -1,15 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getBeneficiairesNonLies, getCaissiersNonLies } from '../api';
 
 export default function CompteForm({ compte, onSoumettre, onAnnuler }) {
   const estModification = Boolean(compte);
 
+  const [profilsBeneficiaires, setProfilsBeneficiaires] = useState([]);
+  const [profilsCaissiers, setProfilsCaissiers] = useState([]);
+  const [chargement, setChargement] = useState(!estModification);
+
   const [form, setForm] = useState({
-    nom: compte?.nom ?? '',
+    typeProfil: 'beneficiaire',
+    profilId: '',
     email: compte?.email ?? '',
-    role: compte?.role ?? 'Caissière',
     statut: compte?.statut ?? 'actif',
     motDePasse: '',
   });
+
+  useEffect(() => {
+    if (estModification) return;
+    let actif = true;
+    Promise.all([getBeneficiairesNonLies(), getCaissiersNonLies()])
+      .then(([beneficiaires, caissiers]) => {
+        if (!actif) return;
+        setProfilsBeneficiaires(beneficiaires ?? []);
+        setProfilsCaissiers(caissiers ?? []);
+      })
+      .finally(() => actif && setChargement(false));
+    return () => {
+      actif = false;
+    };
+  }, [estModification]);
+
+  const profils =
+    form.typeProfil === 'beneficiaire' ? profilsBeneficiaires : profilsCaissiers;
 
   const maj = (champ) => (e) => setForm({ ...form, [champ]: e.target.value });
 
@@ -18,15 +41,19 @@ export default function CompteForm({ compte, onSoumettre, onAnnuler }) {
     if (estModification) {
       onSoumettre({
         ...compte,
-        nom: form.nom,
         email: form.email,
-        role: form.role,
         statut: form.statut,
         motDePasse: form.motDePasse,
       });
-    } else {
-      onSoumettre(form);
+      return;
     }
+    onSoumettre({
+      profileType: form.typeProfil,
+      profileId: Number(form.profilId),
+      email: form.email,
+      motDePasse: form.motDePasse,
+      statut: form.statut,
+    });
   };
 
   return (
@@ -36,71 +63,74 @@ export default function CompteForm({ compte, onSoumettre, onAnnuler }) {
       </h2>
       <p className="text-xs text-slate-400 mb-6">
         {estModification
-          ? `Modifiez les informations préremplies de ${compte.nom}`
-          : "Renseignez le nom, l'adresse e-mail et les accès du nouvel utilisateur"}
+          ? `Modifiez les informations de ${compte.nom}`
+          : "Sélectionnez un profil existant puis renseignez les accès"}
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-        <div>
-          <label className="block text-slate-400 mb-1">Nom complet</label>
-          <input
-            type="text"
-            placeholder="Ex: Nadia Malonga"
-            value={form.nom}
-            onChange={maj('nom')}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500 text-sm"
-          />
-        </div>
+        {!estModification && (
+          <>
+            <div>
+              <label className="block text-slate-400 mb-1">Type de profil</label>
+              <select
+                value={form.typeProfil}
+                onChange={maj('typeProfil')}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-white text-sm cursor-pointer"
+              >
+                <option value="beneficiaire">Bénéficiaire (admin)</option>
+                <option value="cashier">Caissier</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-slate-400 mb-1">Profil</label>
+              <select
+                value={form.profilId}
+                onChange={maj('profilId')}
+                disabled={chargement}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-white text-sm cursor-pointer disabled:opacity-60"
+              >
+                <option value="">Sélectionner un profil</option>
+                {profils.map((profil) => (
+                  <option key={profil.id} value={profil.id}>
+                    {profil.prenom ?? profil.first_name} {profil.nom ?? profil.last_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
 
         <div>
           <label className="block text-slate-400 mb-1">Adresse e-mail</label>
           <input
             type="email"
-            placeholder="Ex: nadia.malonga@siat.cg"
             value={form.email}
             onChange={maj('email')}
             className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500 text-sm"
           />
         </div>
 
-        <div>
-          <label className="block text-slate-400 mb-1">Rôle</label>
-          <select
-            value={form.role}
-            onChange={maj('role')}
-            disabled={estModification}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white text-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            <option value="Caissière">Caissière</option>
-            <option value="Administrateur">Administrateur</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-slate-400 mb-1">Statut</label>
-          <select
-            value={form.statut}
-            onChange={maj('statut')}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white text-sm cursor-pointer"
-          >
-            <option value="actif">Actif</option>
-            <option value="suspendu">Suspendu</option>
-          </select>
-        </div>
+        {estModification && (
+          <div>
+            <label className="block text-slate-400 mb-1">Statut</label>
+            <select
+              value={form.statut}
+              onChange={maj('statut')}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-white text-sm cursor-pointer"
+            >
+              <option value="actif">Actif</option>
+              <option value="suspendu">Suspendu</option>
+            </select>
+          </div>
+        )}
 
         <div>
           <label className="block text-slate-400 mb-1">
-            {estModification
-              ? 'Nouveau mot de passe (optionnel)'
-              : 'Mot de passe'}
+            {estModification ? 'Nouveau mot de passe (optionnel)' : 'Mot de passe'}
           </label>
           <input
             type="password"
-            placeholder={
-              estModification
-                ? "Laisser vide pour conserver l'actuel"
-                : 'Saisir un mot de passe'
-            }
             value={form.motDePasse}
             onChange={maj('motDePasse')}
             className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500 text-sm"
@@ -117,11 +147,7 @@ export default function CompteForm({ compte, onSoumettre, onAnnuler }) {
           </button>
           <button
             type="submit"
-            className={`flex-1 py-3 rounded-xl font-bold text-sm cursor-pointer text-white transition-colors ${
-              estModification
-                ? 'bg-blue-600 hover:bg-blue-500'
-                : 'bg-emerald-600 hover:bg-emerald-500'
-            }`}
+            className="flex-1 py-3 rounded-xl font-bold text-sm cursor-pointer text-white bg-emerald-600 hover:bg-emerald-500"
           >
             {estModification ? 'Valider' : 'Créer le compte'}
           </button>
