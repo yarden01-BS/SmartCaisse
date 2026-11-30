@@ -51,10 +51,14 @@ async def seed() -> None:
                 else fake.boolean(chance_of_getting_true=90),
                 # Le premier bénéficiaire sert de référence biométrique aux bons de commande.
                 finger_status=(
-                    FingerStatus.VALIDATED if index == 0 else FingerStatus.FINGER_PENDING
+                    FingerStatus.VALIDATED
+                    if index == 0
+                    else FingerStatus.FINGER_PENDING
                 ),
                 fingerprint_template=(
-                    encrypt_template(b"demo-fingerprint-template") if index == 0 else None
+                    encrypt_template(b"demo-fingerprint-template")
+                    if index == 0
+                    else None
                 ),
             )
             session.add(beneficiary)

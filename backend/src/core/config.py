@@ -8,6 +8,7 @@ BASE_DIR = pathlib.Path(__file__).resolve().parents[3]
 class Settings(BaseSettings):
     # URL asynchrone utilisée par l'application et le script d'amorçage.
     ASYNC_DATABASE_URL: str
+    DEBUG: bool
     SECRET_KEY: str
     ALGORITHM: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int
