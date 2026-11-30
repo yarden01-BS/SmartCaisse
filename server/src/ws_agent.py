@@ -22,9 +22,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import websockets
-from colorama import Fore, Style, just_fix_windows_console
-from websockets.exceptions import ConnectionClosed, InvalidStatus
-
 from biometrics.contract import (
     FingerprintError,
     FingerprintReader,
@@ -33,6 +30,8 @@ from biometrics.contract import (
     ReaderUnavailableError,
 )
 from biometrics.factory import create_reader
+from colorama import Fore, Style, just_fix_windows_console
+from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 # Rend les codes couleur visibles dans la console Windows (cmd/PowerShell).
 just_fix_windows_console()
