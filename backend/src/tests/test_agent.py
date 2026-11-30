@@ -79,6 +79,12 @@ class FakeSession:
     async def flush(self) -> None:
         return None
 
+    def __init__(self) -> None:
+        self.deleted: list[Any] = []
+
+    async def delete(self, obj: Any) -> None:
+        self.deleted.append(obj)
+
 
 class CleanupSession(FakeSession):
     """Session renvoyant des lignes `enrolling` obsolètes."""
@@ -86,6 +92,7 @@ class CleanupSession(FakeSession):
     def __init__(self, rows: list[Any]) -> None:
         self.rows = rows
         self.flushed = False
+        self.deleted: list[Any] = []
 
     async def execute(self, statement: Any) -> FakeResult:
         return FakeResult(self.rows)
@@ -152,6 +159,7 @@ def test_cleanup_marks_stale_enrolling_as_failed() -> None:
 
     assert stale.finger_status is FingerStatus.FAILED
     assert stale.enroll_expires_at is None
+    assert stale in session.deleted
     assert session.flushed is True
 
 
@@ -437,16 +445,15 @@ def test_apply_verify_no_match_counts_attempts(
         operation="verify", resource_kind="transaction", resource_id=9
     )
 
+    session = FakeSession()
     outcome = asyncio.run(
         agent_service.apply_result(
-            FakeSession(), pending, make_result(status="no_match")
+            session, pending, make_result(status="no_match")
         )
     )
 
     assert outcome is agent_service.ApplyOutcome.APPLIED
-    assert transaction.verification_attempts == 1
-    assert transaction.finger_status is FingerStatus.FAILED
-    assert transaction.enroll_expires_at is None
+    assert session.deleted == [transaction]
 
 
 def test_apply_verify_no_match_fails_immediately(
@@ -467,15 +474,14 @@ def test_apply_verify_no_match_fails_immediately(
         operation="verify", resource_kind="transaction", resource_id=9
     )
 
+    session = FakeSession()
     asyncio.run(
         agent_service.apply_result(
-            FakeSession(), pending, make_result(status="no_match")
+            session, pending, make_result(status="no_match")
         )
     )
 
-    assert transaction.verification_attempts == 3
-    assert transaction.finger_status is FingerStatus.FAILED
-    assert transaction.enroll_expires_at is None
+    assert session.deleted == [transaction]
 
 
 def test_apply_verify_success_validates(
@@ -522,14 +528,14 @@ def test_timeout_marks_transaction_failed(
         operation="verify", resource_kind="transaction", resource_id=9
     )
 
+    session = FakeSession()
     asyncio.run(
         agent_service.apply_result(
-            FakeSession(), pending, make_result(status="timeout")
+            session, pending, make_result(status="timeout")
         )
     )
 
-    assert transaction.finger_status is FingerStatus.FAILED
-    assert transaction.enroll_expires_at is None
+    assert session.deleted == [transaction]
 
 
 def test_disconnect_marks_pending_failed(

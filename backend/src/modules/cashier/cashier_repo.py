@@ -116,7 +116,10 @@ class CashierTransactionRepository(BaseRepository[Transaction]):
                 ),
             )
             .join(PurchaseOrder, PurchaseOrder.id == Transaction.purchase_order_id)
-            .where(PurchaseOrder.account_id == cashier_id)
+            .where(
+                PurchaseOrder.account_id == cashier_id,
+                Transaction.finger_status == FingerStatus.VALIDATED,
+            )
         )
         if start_date is not None:
             statement = statement.where(period >= start_date)
@@ -161,7 +164,10 @@ class CashierTransactionRepository(BaseRepository[Transaction]):
             )
             .join(PurchaseOrder, PurchaseOrder.id == Transaction.purchase_order_id)
             .join(Beneficiary, Beneficiary.id == PurchaseOrder.beneficiary_id)
-            .where(PurchaseOrder.account_id == cashier_id)
+            .where(
+                PurchaseOrder.account_id == cashier_id,
+                Transaction.finger_status == FingerStatus.VALIDATED,
+            )
         )
         if start_date is not None:
             statement = statement.where(

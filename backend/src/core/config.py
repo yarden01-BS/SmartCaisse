@@ -1,13 +1,18 @@
 import pathlib
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = pathlib.Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):
+    # Environnement d'exécution : development ou production.
+    ENVIRONMENT: str = "development"
     # URL asynchrone utilisée par l'application et le script d'amorçage.
     ASYNC_DATABASE_URL: str
+    # URL Supabase utilisée automatiquement en production.
+    PROD_ASYNC_DATABASE_URL: str | None = None
     DEBUG: bool
     SECRET_KEY: str
     ALGORITHM: str
@@ -23,6 +28,15 @@ class Settings(BaseSettings):
     # Délai sans message au-delà duquel la connexion de l'agent est considérée
     # comme perdue. Doit rester supérieur à la durée maximale d'une opération.
     AGENT_HEARTBEAT_TIMEOUT_SECONDS: int = 150
+    @model_validator(mode="after")
+    def _select_database_url(self) -> "Settings":
+        if (
+            self.ENVIRONMENT.lower() in {"production", "prod"}
+            and self.PROD_ASYNC_DATABASE_URL
+        ):
+            self.ASYNC_DATABASE_URL = self.PROD_ASYNC_DATABASE_URL
+        return self
+
     model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", extra="ignore")
 
 

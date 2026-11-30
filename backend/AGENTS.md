@@ -2,6 +2,8 @@
 
 Instructions for any agent or developer working on the backend. Read this file before making changes.
 
+> **Important** : avant de modifier le projet, la configuration de la base de données doit être en mode développement (`ENVIRONMENT=development` dans le `.env` racine), afin d'utiliser la base PostgreSQL locale Docker. Ne jamais développer ni exécuter les migrations/tests contre la base de production (Supabase).
+
 ---
 
 ## 1. General Rules

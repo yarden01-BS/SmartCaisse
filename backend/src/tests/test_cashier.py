@@ -104,7 +104,7 @@ def sample_order_row(paid: bool = True) -> dict[str, Any]:
         "transaction_id": 9 if paid else None,
         "company_share": 1000,
         "customer_share": 1500,
-        "transaction_finger_status": FingerStatus.ENROLLING,
+        "transaction_finger_status": FingerStatus.VALIDATED,
         "transaction_verification_attempts": 0,
         "transaction_date": ORDER_DATE,
     }

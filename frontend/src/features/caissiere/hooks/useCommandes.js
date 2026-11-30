@@ -52,7 +52,15 @@ export default function useCommandes(actif = false) {
     const expiration = Date.now() + POLL_TIMEOUT_MS;
 
     while (Date.now() < expiration) {
-      const transaction = await getTransaction(transactionId);
+      let transaction;
+      try {
+        transaction = await getTransaction(transactionId);
+      } catch (error) {
+        if (error?.status === 404) {
+          throw new Error('Vérification biométrique annulée.');
+        }
+        throw error;
+      }
       onStatus?.(transaction);
 
       if (transaction.finger_status === 'validated') return transaction;

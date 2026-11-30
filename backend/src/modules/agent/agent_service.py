@@ -107,16 +107,26 @@ async def cleanup_expired_operations(session: AsyncSession) -> None:
     ``enrolling``. Elles sont marquées ``failed`` avant toute nouvelle commande.
     """
     now = datetime.now(UTC)
-    for model in (Beneficiary, Transaction):
-        result = await session.execute(
-            select(model).where(
-                model.finger_status == FingerStatus.ENROLLING,
-                or_(model.enroll_expires_at.is_(None), model.enroll_expires_at < now),
-            )
+    # Bénéficiaires expirés : marqués échoués.
+    result = await session.execute(
+        select(Beneficiary).where(
+            Beneficiary.finger_status == FingerStatus.ENROLLING,
+            or_(Beneficiary.enroll_expires_at.is_(None), Beneficiary.enroll_expires_at < now),
         )
-        for resource in result.scalars().all():
-            resource.finger_status = FingerStatus.FAILED
-            resource.enroll_expires_at = None
+    )
+    for resource in result.scalars().all():
+        resource.finger_status = FingerStatus.FAILED
+        resource.enroll_expires_at = None
+
+    # Transactions expirées : supprimées (pas de stockage d'échec).
+    result = await session.execute(
+        select(Transaction).where(
+            Transaction.finger_status == FingerStatus.ENROLLING,
+            or_(Transaction.enroll_expires_at.is_(None), Transaction.enroll_expires_at < now),
+        )
+    )
+    for resource in result.scalars().all():
+        await session.delete(resource)
     await session.flush()
 
 
@@ -273,18 +283,13 @@ async def apply_result(
         return ApplyOutcome.OBSOLETE
 
     if _is_expired(transaction):
-        transaction.finger_status = FingerStatus.FAILED
-        transaction.enroll_expires_at = None
+        await session.delete(transaction)
     elif result.status == "success":
         transaction.finger_status = FingerStatus.VALIDATED
         transaction.enroll_expires_at = None
-    elif result.status == "no_match":
-        transaction.verification_attempts += 1
-        transaction.finger_status = FingerStatus.FAILED
-        transaction.enroll_expires_at = None
     else:
-        transaction.finger_status = FingerStatus.FAILED
-        transaction.enroll_expires_at = None
+        # Échec de vérification : on annule la transaction pour ne pas la stocker.
+        await session.delete(transaction)
 
     await session.flush()
     _forget_timeout(pending.request_id)
@@ -305,8 +310,11 @@ async def _mark_failed(
     if resource.finger_status != FingerStatus.ENROLLING:
         return ApplyOutcome.OBSOLETE
 
-    resource.finger_status = FingerStatus.FAILED
-    resource.enroll_expires_at = None
+    if pending.resource_kind == "transaction":
+        await session.delete(resource)
+    else:
+        resource.finger_status = FingerStatus.FAILED
+        resource.enroll_expires_at = None
     await session.flush()
     _forget_timeout(pending.request_id)
     return ApplyOutcome.APPLIED

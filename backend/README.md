@@ -2,6 +2,8 @@
 
 Backend de SmartCaisse : logique métier, accès à la base de données, authentification et points d'entrée de l'API FastAPI.
 
+> **Important** : avant de modifier le projet, mettez la configuration de la base en mode développement (`ENVIRONMENT=development` dans `.env`) afin d'utiliser la base PostgreSQL locale Docker. N'utilisez jamais la base de production (Supabase) pour le développement.
+
 ## Structure du projet
 
 ```text

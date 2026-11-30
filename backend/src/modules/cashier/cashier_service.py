@@ -100,7 +100,10 @@ def _to_order_response(row: dict[str, Any], cashier_id: int) -> CashierOrderResp
         is_active=row["is_active"],
     )
     transaction = None
-    if row["transaction_id"] is not None:
+    if (
+        row["transaction_id"] is not None
+        and row["transaction_finger_status"] == FingerStatus.VALIDATED
+    ):
         transaction = TransactionResponse(
             id=row["transaction_id"],
             purchase_order_id=row["id"],
@@ -236,10 +239,11 @@ async def cancel_transaction(
     if transaction.finger_status != FingerStatus.ENROLLING:
         raise TransactionAlreadyExistsError("Transaction is not enrolling")
     await agent_service.cancel_operation("transaction", transaction_id)
-    transaction.finger_status = FingerStatus.CANCELLED
-    transaction.enroll_expires_at = None
+    response = _to_transaction_response(transaction, order)
+    response.finger_status = FingerStatus.CANCELLED
+    await session.delete(transaction)
     await session.flush()
-    return _to_transaction_response(transaction, order)
+    return response
 
 
 async def get_transaction(
