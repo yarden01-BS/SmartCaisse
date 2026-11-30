@@ -157,6 +157,7 @@ describe('AdminPage', () => {
       await screen.findByPlaceholderText('admin@smartcaisse.com')
     ).toBeInTheDocument();
     expect(api.getComptes).not.toHaveBeenCalled();
+    expect(api.getCaissiers).not.toHaveBeenCalled();
     expect(api.getBeneficiairesValides).not.toHaveBeenCalled();
     expect(api.getBeneficiairesEnAttente).not.toHaveBeenCalled();
     expect(screen.queryByText('Chargement impossible')).not.toBeInTheDocument();
