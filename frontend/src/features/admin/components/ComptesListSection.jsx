@@ -6,7 +6,6 @@ import {
   Pause,
   Play,
   ShieldCheck,
-  Trash2,
   UserCheck,
 } from 'lucide-react';
 
@@ -16,7 +15,7 @@ export default function ComptesListSection({
   filtreStatut,
   onChangerFiltre,
   onModifier,
-  onSupprimer,
+  onChangerStatut,
   chargement = false,
 }) {
   const filtres = [
@@ -31,7 +30,7 @@ export default function ComptesListSection({
         <div>
           <h2 className="text-xl font-bold mb-1">Comptes Utilisateurs</h2>
           <p className="text-xs text-slate-400">
-            Cliquez sur « … » ou sur les boutons d'action pour modifier ou supprimer
+            Cliquez sur les boutons d'action pour modifier ou suspendre un compte
           </p>
         </div>
 
@@ -116,35 +115,25 @@ export default function ComptesListSection({
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
-                  {compte.id !== 1 && (
+                  {compte.role !== 'Administrateur' && (
                     <button
-                      onClick={() =>
-                        onModifier({
-                          ...compte,
-                          statut: compte.statut === 'actif' ? 'suspendu' : 'actif',
-                        })
+                      onClick={() => onChangerStatut(compte)}
+                      className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                        compte.statut === 'actif'
+                          ? 'bg-amber-500/10 hover:bg-amber-600 text-amber-400 hover:text-white'
+                          : 'bg-emerald-500/10 hover:bg-emerald-600 text-emerald-400 hover:text-white'
+                      }`}
+                      title={
+                        compte.statut === 'actif'
+                          ? 'Suspendre ce compte'
+                          : 'Réactiver ce compte'
                       }
-                    className={`p-2 rounded-xl transition-colors cursor-pointer ${
-                      compte.statut === 'actif'
-                        ? 'bg-amber-500/10 hover:bg-amber-600 text-amber-400 hover:text-white'
-                        : 'bg-emerald-500/10 hover:bg-emerald-600 text-emerald-400 hover:text-white'
-                    }`}
-                    title={compte.statut === 'actif' ? 'Suspendre ce compte' : 'Réactiver ce compte'}
-                  >
-                    {compte.statut === 'actif' ? (
-                      <Pause className="w-4 h-4" />
-                    ) : (
-                      <Play className="w-4 h-4" />
-                    )}
-                  </button>
-                  )}
-                  {compte.role !== 'Caissière' && (
-                    <button
-                      onClick={() => onSupprimer(compte)}
-                      className="p-2 rounded-xl bg-red-500/10 hover:bg-red-600 text-red-400 hover:text-white transition-colors cursor-pointer"
-                      title="Supprimer ce compte"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      {compte.statut === 'actif' ? (
+                        <Pause className="w-4 h-4" />
+                      ) : (
+                        <Play className="w-4 h-4" />
+                      )}
                     </button>
                   )}
                 </div>

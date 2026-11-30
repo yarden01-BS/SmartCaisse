@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import useAdminAuth from '../hooks/useAdminAuth';
 import useComptes from '../hooks/useComptes';
+import useCaissiers from '../hooks/useCaissiers';
 import useBeneficiaires from '../hooks/useTravailleurs';
 import useEnrolementBeneficiaire from '../hooks/useEnrolementBeneficiaire';
 import AdminLoginScreen from '../components/AdminLoginScreen';
@@ -11,6 +12,9 @@ import AdminProfilSection from '../components/AdminProfilSection';
 import AdminProfilForm from '../components/AdminProfilForm';
 import AdminSecurityForm from '../components/AdminSecurityForm';
 import CompteForm from '../components/CompteForm';
+import CaissiersListSection from '../components/CaissiersListSection';
+import CaissierForm from '../components/CaissierForm';
+import CaissierProfilForm from '../components/CaissierProfilForm';
 import BeneficiairesListe from '../components/TravailleursSection';
 import BeneficiairesEnAttenteSection from '../components/BeneficiairesEnAttenteSection';
 import BeneficiaireForm from '../components/TravailleurForm';
@@ -28,9 +32,11 @@ export default function AdminPage() {
   const { adminUser, chargement: chargementAuth, login, logout } = useAdminAuth();
   const [sousPage, setSousPage] = useState('comptes-liste');
   const [editCompte, setEditCompte] = useState(null);
+  const [editCaissier, setEditCaissier] = useState(null);
   const [editBeneficiaire, setEditBeneficiaire] = useState(null);
   const [dialog, setDialog] = useState(DIALOG_FERME);
   const [enrolementOuvert, setEnrolementOuvert] = useState(false);
+  const [profilRetour, setProfilRetour] = useState('profil');
 
   const afficherDialog = useCallback((type, titre, message) => {
     setDialog({ ouvert: true, type, titre, message });
@@ -38,6 +44,7 @@ export default function AdminPage() {
 
   const sessionActive = Boolean(adminUser);
   const gestionComptes = useComptes(afficherDialog, sessionActive);
+  const gestionCaissiers = useCaissiers(afficherDialog, sessionActive);
   const gestionBeneficiaires = useBeneficiaires(afficherDialog, sessionActive);
   const enrolement = useEnrolementBeneficiaire(
     afficherDialog,
@@ -56,6 +63,7 @@ export default function AdminPage() {
     setDialog(DIALOG_FERME);
     setSousPage('comptes-liste');
     setEditCompte(null);
+    setEditCaissier(null);
     setEditBeneficiaire(null);
     await logout();
   }, [logout]);
@@ -72,18 +80,69 @@ export default function AdminPage() {
     return <AdminLoginScreen onLogin={handleLogin} />;
   }
 
-  const ouvrirModificationCompte = (compte) => {
-    setEditCompte({ ...compte });
-    setSousPage('comptes-modifier');
-  };
-
-  const ouvrirModificationProfil = () => {
-    const compte = gestionComptes.comptes.find(
-      (item) => item.id === adminUser?.accountId
-    );
+  const ouvrirModificationProfil = (retour = 'profil', compteCible = null) => {
+    const compte =
+      compteCible ??
+      gestionComptes.comptes.find((item) => item.id === adminUser?.accountId);
     if (compte) {
       setEditCompte({ ...compte });
+      setProfilRetour(retour);
       setSousPage('profil-modifier');
+    }
+  };
+
+  const ouvrirModificationCompte = (compte) => {
+    if (compte.id === adminUser?.accountId && compte.role === 'Administrateur') {
+      ouvrirModificationProfil('comptes-liste', compte);
+      return;
+    }
+    setEditCompte({ ...compte });
+    setSousPage(
+      compte.role === 'Caissière' ? 'caissiers-compte-modifier' : 'comptes-modifier'
+    );
+  };
+
+  const handleChangerStatutCompte = async (compte) => {
+    const statut = compte.statut === 'actif' ? 'suspendu' : 'actif';
+    if (
+      statut === 'suspendu' &&
+      !window.confirm('Confirmer la suspension de ce compte ?')
+    ) {
+      return;
+    }
+    await gestionComptes.modifierCompte({ ...compte, statut });
+  };
+
+  const ouvrirModificationCaissier = (caissier) => {
+    setEditCaissier({ ...caissier });
+    setSousPage('caissiers-modifier');
+  };
+
+  const handleCreerCaissier = async (values) => {
+    if (await gestionCaissiers.ajouterCaissier(values)) {
+      setSousPage('caissiers-liste');
+    }
+  };
+
+  const handleModifierCaissier = async (values) => {
+    if (await gestionCaissiers.modifierCaissier(values)) {
+      setSousPage('caissiers-liste');
+    }
+  };
+
+  const handleSupprimerCaissier = (caissier) => {
+    if (
+      window.confirm(
+        `Supprimer le caissier ${caissier.prenom} ${caissier.nom} ?`
+      )
+    ) {
+      gestionCaissiers.supprimerCaissier(caissier);
+    }
+  };
+
+  const handleModifierProfilCaissier = async (values) => {
+    if (await gestionComptes.modifierProfilCaissier(values)) {
+      setSousPage('comptes-liste');
     }
   };
 
@@ -166,8 +225,45 @@ export default function AdminPage() {
               filtreStatut={gestionComptes.filtreStatut}
               onChangerFiltre={gestionComptes.setFiltreStatut}
               onModifier={ouvrirModificationCompte}
-              onSupprimer={gestionComptes.supprimerCompte}
+              onChangerStatut={handleChangerStatutCompte}
               chargement={gestionComptes.chargement}
+            />
+          )}
+
+          {sousPage === 'caissiers-liste' && (
+            <CaissiersListSection
+              caissiers={gestionCaissiers.caissiers}
+              onAjouter={() => setSousPage('caissiers-creer')}
+              onModifier={ouvrirModificationCaissier}
+              onSupprimer={handleSupprimerCaissier}
+              chargement={gestionCaissiers.chargement}
+            />
+          )}
+
+          {sousPage === 'caissiers-creer' && (
+            <div className="max-w-3xl mx-auto">
+              <CaissierForm
+                onSoumettre={handleCreerCaissier}
+                onAnnuler={() => setSousPage('caissiers-liste')}
+              />
+            </div>
+          )}
+
+          {sousPage === 'caissiers-modifier' && editCaissier && (
+            <div className="max-w-3xl mx-auto">
+              <CaissierForm
+                caissier={editCaissier}
+                onSoumettre={handleModifierCaissier}
+                onAnnuler={() => setSousPage('caissiers-liste')}
+              />
+            </div>
+          )}
+
+          {sousPage === 'caissiers-compte-modifier' && editCompte && (
+            <CaissierProfilForm
+              compte={editCompte}
+              onSoumettre={handleModifierProfilCaissier}
+              onAnnuler={() => setSousPage('comptes-liste')}
             />
           )}
 
@@ -234,7 +330,7 @@ export default function AdminPage() {
             <AdminProfilSection
               adminUser={adminUser}
               onLogout={handleLogout}
-              onModifier={ouvrirModificationProfil}
+              onModifier={() => ouvrirModificationProfil('profil')}
             />
           )}
 
@@ -244,10 +340,10 @@ export default function AdminPage() {
                 compte={editCompte}
                 onSoumettre={async (values) => {
                   if (await gestionComptes.modifierCompte(values)) {
-                    setSousPage('profil');
+                    setSousPage(profilRetour);
                   }
                 }}
-                onAnnuler={() => setSousPage('profil')}
+                onAnnuler={() => setSousPage(profilRetour)}
               />
             </div>
           )}

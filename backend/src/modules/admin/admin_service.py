@@ -25,6 +25,7 @@ from .admin_schemas import (
     AccountUpdate,
     CashierCreate,
     CashierResponse,
+    CashierUpdate,
 )
 
 
@@ -34,6 +35,10 @@ class EmailAlreadyExistsError(Exception):
 
 class AccountNotFoundError(Exception):
     """Levée lorsqu'aucun compte ne correspond à l'identifiant demandé."""
+
+
+class CashierNotFoundError(Exception):
+    """Levée lorsqu'aucun caissier ne correspond à l'identifiant demandé."""
 
 
 class ProtectedAccountError(Exception):
@@ -54,9 +59,9 @@ def _to_response(account: Account) -> AccountResponse:
     profil = account.beneficiary or account.cashier
     prenom = profil.first_name if profil is not None else ""
     nom = f"{prenom} {profil.last_name}".strip() if profil is not None else ""
-    profil = account.beneficiary or account.cashier
     matricule = getattr(profil, "matricule", None) if profil is not None else None
     profession = getattr(profil, "profession", None) if profil is not None else None
+    company = getattr(profil, "company", None) if profil is not None else None
     return AccountResponse(
         id=account.id,
         email=account.email,
@@ -66,6 +71,18 @@ def _to_response(account: Account) -> AccountResponse:
         prenom=prenom,
         matricule=matricule,
         profession=profession,
+        company=company,
+    )
+
+
+def _cashier_to_response(cashier: Cashier) -> CashierResponse:
+    return CashierResponse(
+        id=cashier.id,
+        first_name=cashier.first_name,
+        last_name=cashier.last_name,
+        company=cashier.company,
+        is_active=cashier.is_active,
+        has_account=cashier.account is not None,
     )
 
 
@@ -158,6 +175,51 @@ async def list_unlinked_cashiers(session: AsyncSession):
     return await repository.list_unlinked_cashiers()
 
 
+async def list_all_cashiers(session: AsyncSession) -> list[CashierResponse]:
+    """Renvoie tous les caissiers, qu'ils possèdent un compte ou non."""
+    cashiers = await AdminRepository(session).list_all_cashiers()
+    return [_cashier_to_response(cashier) for cashier in cashiers]
+
+
+async def update_cashier(
+    session: AsyncSession, cashier_id: int, data: CashierUpdate
+) -> CashierResponse:
+    """Met à jour les informations d'un profil caissier."""
+    repository = AdminRepository(session)
+    cashier = await repository.get_cashier(cashier_id)
+    if cashier is None:
+        raise CashierNotFoundError(f"Cashier {cashier_id} not found")
+
+    changes = data.model_dump(exclude_unset=True)
+
+    if "first_name" in changes and changes["first_name"]:
+        cashier.first_name = changes["first_name"].strip()
+    if "last_name" in changes and changes["last_name"]:
+        cashier.last_name = changes["last_name"].strip()
+    if "company" in changes and changes["company"]:
+        cashier.company = changes["company"].strip()
+
+    await session.flush()
+    return _cashier_to_response(cashier)
+
+
+async def remove_cashier(session: AsyncSession, cashier_id: int) -> None:
+    """Supprime un profil caissier qui n'est rattaché à aucun compte."""
+    repository = AdminRepository(session)
+    cashier = await repository.get_cashier(cashier_id)
+    if cashier is None:
+        raise CashierNotFoundError(f"Cashier {cashier_id} not found")
+
+    if cashier.account is not None:
+        raise ProtectedAccountError(
+            "Cashier profiles linked to an account cannot be deleted; "
+            "suspend the account instead"
+        )
+
+    await session.delete(cashier)
+    await session.flush()
+
+
 async def list_all(session: AsyncSession) -> list[AccountResponse]:
     """Renvoie tous les comptes avec le nom de leur propriétaire."""
     comptes = await AdminRepository(session).list_all()
@@ -209,6 +271,10 @@ async def update(
             account.beneficiary.matricule = changes["matricule"].strip().upper()
         if "profession" in changes and changes["profession"]:
             account.beneficiary.profession = changes["profession"].strip()
+
+    if account.cashier is not None:
+        if "company" in changes and changes["company"]:
+            account.cashier.company = changes["company"].strip()
 
     return _to_response(await repository.update(account))
 

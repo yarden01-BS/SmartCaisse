@@ -42,9 +42,20 @@ class AdminRepository(BaseRepository[Account]):
 
     async def get_cashier(self, cashier_id: int) -> Cashier | None:
         result = await self._session.execute(
-            select(Cashier).where(Cashier.id == cashier_id)
+            select(Cashier)
+            .options(selectinload(Cashier.account))
+            .where(Cashier.id == cashier_id)
         )
         return result.scalars().first()
+
+    async def list_all_cashiers(self) -> list[Cashier]:
+        """Liste tous les caissiers avec l'état de leur compte éventuel."""
+        result = await self._session.execute(
+            select(Cashier)
+            .options(selectinload(Cashier.account))
+            .order_by(Cashier.last_name, Cashier.first_name)
+        )
+        return list(result.scalars().all())
 
     async def list_unlinked_beneficiaries(self) -> list[Beneficiary]:
         result = await self._session.execute(

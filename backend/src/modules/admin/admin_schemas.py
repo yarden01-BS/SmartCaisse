@@ -21,6 +21,7 @@ class AccountResponse(BaseModel):
     prenom: str
     matricule: str | None = None
     profession: str | None = None
+    company: str | None = None
 
 
 class AccountCreate(BaseModel):
@@ -36,6 +37,12 @@ class CashierCreate(BaseModel):
     last_name: str = Field(min_length=1)
     company: str = Field(min_length=1)
     is_active: bool = True
+
+
+class CashierUpdate(BaseModel):
+    first_name: str | None = Field(default=None, min_length=1)
+    last_name: str | None = Field(default=None, min_length=1)
+    company: str | None = Field(default=None, min_length=1)
 
 
 class CashierResponse(BaseModel):
@@ -56,3 +63,4 @@ class AccountUpdate(BaseModel):
     is_active: bool | None = None
     matricule: str | None = Field(default=None, pattern=r"^[A-Z]{2}\d{4}$")
     profession: str | None = None
+    company: str | None = Field(default=None, min_length=1)

@@ -1,4 +1,11 @@
-import { Fingerprint, ShieldCheck, User, UserPlus, Users } from 'lucide-react';
+import {
+  Fingerprint,
+  ShieldCheck,
+  User,
+  UserCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 
 const LIENS_COMPTES = [
   {
@@ -14,6 +21,23 @@ const LIENS_COMPTES = [
     Icon: UserPlus,
     actif: ['comptes-creer'],
     couleur: 'bg-emerald-600',
+  },
+];
+
+const LIENS_CAISSIERS = [
+  {
+    id: 'caissiers-liste',
+    label: 'Gestion des caissiers',
+    Icon: UserCheck,
+    actif: ['caissiers-liste', 'caissiers-modifier'],
+    couleur: 'bg-blue-600',
+  },
+  {
+    id: 'caissiers-creer',
+    label: 'Créer un caissier',
+    Icon: UserPlus,
+    actif: ['caissiers-creer'],
+    couleur: 'bg-blue-600',
   },
 ];
 
@@ -73,6 +97,13 @@ export default function AdminSidebar({ sousPage, onChangeSousPage }) {
         liens={LIENS_COMPTES}
         sousPage={sousPage}
         onChangeSousPage={onChangeSousPage}
+      />
+      <GroupeLiens
+        titre="Gestion des caissiers"
+        liens={LIENS_CAISSIERS}
+        sousPage={sousPage}
+        onChangeSousPage={onChangeSousPage}
+        avecBordure
       />
       <GroupeLiens
         titre="Gestion des bénéficiaires"

@@ -12,6 +12,7 @@ from .admin_schemas import (
     AccountUpdate,
     CashierCreate,
     CashierResponse,
+    CashierUpdate,
 )
 from ..beneficiary.beneficiary_schemas import BeneficiaryResponse
 
@@ -27,6 +28,10 @@ def _email_conflict(exc: admin_service.EmailAlreadyExistsError) -> HTTPException
 
 
 def _not_found(exc: admin_service.AccountNotFoundError) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+def _cashier_not_found(exc: admin_service.CashierNotFoundError) -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
 
 
@@ -62,6 +67,14 @@ async def create_cashier(
     return await admin_service.create_cashier(session, data)
 
 
+@router.get("/cashiers", response_model=list[CashierResponse])
+async def list_cashiers(
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> list[CashierResponse]:
+    """Liste tous les profils caissiers, avec ou sans compte."""
+    return await admin_service.list_all_cashiers(session)
+
+
 @router.get("/cashiers/unlinked", response_model=list[CashierResponse])
 async def list_unlinked_cashiers(
     session: AsyncSession = Depends(get_session),  # noqa: B008
@@ -78,6 +91,35 @@ async def list_unlinked_cashiers(
         )
         for c in cashiers
     ]
+
+
+@router.patch("/cashiers/{cashier_id}", response_model=CashierResponse)
+async def update_cashier(
+    cashier_id: int,
+    data: CashierUpdate,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> CashierResponse:
+    """Met à jour les informations d'un profil caissier."""
+    try:
+        return await admin_service.update_cashier(session, cashier_id, data)
+    except admin_service.CashierNotFoundError as exc:
+        raise _cashier_not_found(exc) from exc
+
+
+@router.delete("/cashiers/{cashier_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_cashier(
+    cashier_id: int,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> None:
+    """Supprime un profil caissier qui n'a pas de compte."""
+    try:
+        await admin_service.remove_cashier(session, cashier_id)
+    except admin_service.CashierNotFoundError as exc:
+        raise _cashier_not_found(exc) from exc
+    except admin_service.ProtectedAccountError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
 
 
 @router.get("/beneficiaries/unlinked", response_model=list[BeneficiaryResponse])

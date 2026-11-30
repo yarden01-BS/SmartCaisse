@@ -3,6 +3,7 @@ import {
   creerCompte as apiCreerCompte,
   getComptes,
   modifierCompte as apiModifierCompte,
+  modifierProfilCaissier as apiModifierProfilCaissier,
   supprimerCompte as apiSupprimerCompte,
 } from '../api';
 
@@ -92,6 +93,31 @@ export default function useComptes(notifier, sessionActive = true) {
     [notifier]
   );
 
+  const modifierProfilCaissier = useCallback(
+    async (compte) => {
+      try {
+        const modifie = await apiModifierProfilCaissier(compte);
+        setComptes((prev) =>
+          prev.map((c) => (c.id === modifie.id ? modifie : c))
+        );
+        notifier(
+          'succes',
+          'Profil caissier modifié',
+          `Les informations de ${modifie.nom} ont été enregistrées.`
+        );
+        return true;
+      } catch (error) {
+        notifier(
+          'erreur',
+          'Modification impossible',
+          messageErreur(error, "Le profil du caissier n'a pas pu être modifié.")
+        );
+        return false;
+      }
+    },
+    [notifier]
+  );
+
   const supprimerCompte = useCallback(
     async (compte) => {
       try {
@@ -123,6 +149,7 @@ export default function useComptes(notifier, sessionActive = true) {
     chargement: sessionActive ? chargementApi : false,
     creerCompte,
     modifierCompte,
+    modifierProfilCaissier,
     supprimerCompte,
   };
 }

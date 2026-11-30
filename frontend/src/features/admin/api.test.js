@@ -2,15 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   annulerEnrolementBeneficiaire,
   creerBeneficiaire,
+  creerCaissier,
   creerCompte,
   demarrerEnrolement,
   demarrerEnrolementBeneficiaire,
   getBeneficiaire,
   getBeneficiairesEnAttente,
   getBeneficiairesValides,
+  getCaissiers,
+  getCaissiersNonLies,
   getComptes,
   loginAdmin,
+  modifierCaissier,
   restoreAdminSession,
+  supprimerCaissier,
   supprimerCompte,
 } from './api';
 
@@ -117,6 +122,7 @@ describe('admin/api', () => {
         prenom: 'Danielle',
         matricule: '',
         profession: '',
+        societe: '',
       },
     ]);
     expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
@@ -224,6 +230,128 @@ describe('admin/api', () => {
 
     await expect(supprimerCompte(12)).resolves.toBeNull();
     expect(fetch.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it('liste les caissiers et mappe les champs du backend', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'token-123');
+    fetch.mockResolvedValueOnce(
+      json([
+        {
+          id: 4,
+          first_name: 'Nadia',
+          last_name: 'Malonga',
+          company: 'SmartCaisse',
+          is_active: true,
+          has_account: false,
+        },
+      ])
+    );
+
+    const caissiers = await getCaissiers();
+
+    expect(fetch.mock.calls[0][0]).toBe('http://localhost:8000/admin/cashiers');
+    expect(caissiers).toEqual([
+      {
+        id: 4,
+        prenom: 'Nadia',
+        nom: 'Malonga',
+        societe: 'SmartCaisse',
+        isActive: true,
+        hasAccount: false,
+      },
+    ]);
+  });
+
+  it('crée un caissier avec les champs normalisés', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'token-123');
+    fetch.mockResolvedValueOnce(
+      json({
+        id: 5,
+        first_name: 'Jean',
+        last_name: 'Makosso',
+        company: 'SIAT',
+        is_active: true,
+        has_account: false,
+      })
+    );
+
+    const cree = await creerCaissier({
+      prenom: ' Jean ',
+      nom: ' Makosso ',
+      societe: ' SIAT ',
+    });
+
+    expect(fetch.mock.calls[0][1].method).toBe('POST');
+    expect(fetch.mock.calls[0][1].body).toBe(
+      JSON.stringify({
+        first_name: 'Jean',
+        last_name: 'Makosso',
+        company: 'SIAT',
+        is_active: true,
+      })
+    );
+    expect(cree).toMatchObject({ id: 5, prenom: 'Jean', nom: 'Makosso' });
+  });
+
+  it('modifie un caissier via la route dédiée', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'token-123');
+    fetch.mockResolvedValueOnce(
+      json({
+        id: 4,
+        first_name: 'Nadia',
+        last_name: 'Malonga',
+        company: 'Nouvelle société',
+        is_active: true,
+        has_account: true,
+      })
+    );
+
+    const modifie = await modifierCaissier({
+      id: 4,
+      prenom: 'Nadia',
+      nom: 'Malonga',
+      societe: 'Nouvelle société',
+    });
+
+    expect(fetch.mock.calls[0][0]).toBe(
+      'http://localhost:8000/admin/cashiers/4'
+    );
+    expect(fetch.mock.calls[0][1].method).toBe('PATCH');
+    expect(modifie.societe).toBe('Nouvelle société');
+  });
+
+  it('supprime un caissier via la route dédiée', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'token-123');
+    fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await expect(supprimerCaissier(4)).resolves.toBeNull();
+    expect(fetch.mock.calls[0][0]).toBe(
+      'http://localhost:8000/admin/cashiers/4'
+    );
+    expect(fetch.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it('liste les profils caissiers non liés pour la création de compte', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'token-123');
+    fetch.mockResolvedValueOnce(
+      json([
+        {
+          id: 6,
+          first_name: 'Paul',
+          last_name: 'Nkodia',
+          company: 'SmartCaisse',
+          is_active: true,
+          has_account: false,
+        },
+      ])
+    );
+
+    const profils = await getCaissiersNonLies();
+
+    expect(fetch.mock.calls[0][0]).toBe(
+      'http://localhost:8000/admin/cashiers/unlinked'
+    );
+    expect(profils[0]).toMatchObject({ id: 6, prenom: 'Paul', nom: 'Nkodia' });
   });
 
   it('utilise la route dédiée aux bénéficiaires validés', async () => {

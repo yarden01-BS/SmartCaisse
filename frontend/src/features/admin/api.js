@@ -135,8 +135,20 @@ function formaterCompte(compte) {
     email: compte.email,
     matricule: compte.matricule ?? '',
     profession: compte.profession ?? '',
+    societe: compte.company ?? '',
     role: compte.role === 'admin' ? 'Administrateur' : 'Caissière',
     statut: compte.is_active ? 'actif' : 'suspendu',
+  };
+}
+
+function formaterCaissier(caissier) {
+  return {
+    id: caissier.id,
+    prenom: caissier.first_name,
+    nom: caissier.last_name,
+    societe: caissier.company,
+    isActive: caissier.is_active,
+    hasAccount: Boolean(caissier.has_account),
   };
 }
 
@@ -331,20 +343,67 @@ export async function creerCompte({ profileType, profileId, email, motDePasse, s
 }
 
 export async function creerCaissier({ prenom, nom, societe, actif }) {
-  return apiRequest('/admin/cashiers', {
-    method: 'POST',
+  return formaterCaissier(
+    await apiRequest('/admin/cashiers', {
+      method: 'POST',
+      authenticated: true,
+      body: {
+        first_name: prenom.trim(),
+        last_name: nom.trim(),
+        company: societe.trim(),
+        is_active: actif !== false,
+      },
+    })
+  );
+}
+
+export async function getCaissiers() {
+  const caissiers = await apiRequest('/admin/cashiers', {
     authenticated: true,
-    body: {
-      first_name: prenom.trim(),
-      last_name: nom.trim(),
-      company: societe.trim(),
-      is_active: actif !== false,
-    },
+  });
+  return caissiers.map(formaterCaissier);
+}
+
+export async function modifierCaissier(caissier) {
+  return formaterCaissier(
+    await apiRequest(`/admin/cashiers/${caissier.id}`, {
+      method: 'PATCH',
+      authenticated: true,
+      body: {
+        first_name: caissier.prenom.trim(),
+        last_name: caissier.nom.trim(),
+        company: caissier.societe.trim(),
+      },
+    })
+  );
+}
+
+export async function supprimerCaissier(id) {
+  return apiRequest(`/admin/cashiers/${id}`, {
+    method: 'DELETE',
+    authenticated: true,
   });
 }
 
+export async function modifierProfilCaissier(compte) {
+  return formaterCompte(
+    await apiRequest(`/admin/accounts/${compte.id}`, {
+      method: 'PATCH',
+      authenticated: true,
+      body: {
+        nom: compte.nom,
+        email: compte.email,
+        company: compte.societe,
+      },
+    })
+  );
+}
+
 export async function getCaissiersNonLies() {
-  return apiRequest('/admin/cashiers/unlinked', { authenticated: true });
+  const caissiers = await apiRequest('/admin/cashiers/unlinked', {
+    authenticated: true,
+  });
+  return caissiers.map(formaterCaissier);
 }
 
 export async function getBeneficiairesNonLies() {

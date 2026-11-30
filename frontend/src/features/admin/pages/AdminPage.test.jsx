@@ -16,6 +16,13 @@ vi.mock('../api', () => ({
   creerCompte: vi.fn(),
   modifierCompte: vi.fn(),
   supprimerCompte: vi.fn(),
+  getCaissiers: vi.fn(),
+  creerCaissier: vi.fn(),
+  modifierCaissier: vi.fn(),
+  supprimerCaissier: vi.fn(),
+  modifierProfilCaissier: vi.fn(),
+  getCaissiersNonLies: vi.fn(),
+  getBeneficiairesNonLies: vi.fn(),
   creerBeneficiaire: vi.fn(),
   modifierBeneficiaire: vi.fn(),
   suspendreBeneficiaire: vi.fn(),
@@ -82,6 +89,9 @@ describe('AdminPage', () => {
     vi.mocked(api.loginAdmin).mockResolvedValue(admin);
     vi.mocked(api.logoutAdmin).mockResolvedValue();
     vi.mocked(api.getComptes).mockResolvedValue(comptes);
+    vi.mocked(api.getCaissiers).mockResolvedValue([]);
+    vi.mocked(api.getCaissiersNonLies).mockResolvedValue([]);
+    vi.mocked(api.getBeneficiairesNonLies).mockResolvedValue([]);
     vi.mocked(api.getBeneficiaires).mockResolvedValue(beneficiaires);
     vi.mocked(api.getBeneficiairesValides).mockResolvedValue([
       { ...beneficiaires[0], fingerStatus: 'validated' },
@@ -304,6 +314,169 @@ describe('AdminPage', () => {
     expect(api.supprimerBeneficiaire).toHaveBeenCalledWith(1);
     expect(await screen.findByText('Bénéficiaire supprimé')).toBeInTheDocument();
     confirmer.mockRestore();
+  });
+
+  it("ouvre le formulaire de profil depuis la carte compte admin de la section Affichage des comptes", async () => {
+    renderAdminPage();
+    const user = await connecter();
+
+    await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
+    await user.click(screen.getByTitle('Modifier ce compte'));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Modifier mon profil' })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Modifier le Compte')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Comptes Utilisateurs' })
+    ).toBeInTheDocument();
+  });
+
+  it("n'affiche ni suppression ni suspension sur la carte du compte admin", async () => {
+    renderAdminPage();
+    await connecter();
+
+    await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
+
+    expect(screen.queryByTitle('Supprimer ce compte')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Suspendre ce compte')).not.toBeInTheDocument();
+  });
+
+  it('ne propose aucune suppression de compte dans la section Affichage des comptes', async () => {
+    vi.mocked(api.getComptes).mockResolvedValue([
+      ...comptes,
+      {
+        id: 2,
+        nom: 'Jane Doe',
+        prenom: 'Jane',
+        email: 'jane.doe@smartcaisse.com',
+        role: 'Caissière',
+        statut: 'actif',
+      },
+    ]);
+    renderAdminPage();
+    await connecter();
+
+    await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
+
+    expect(screen.queryByTitle('Supprimer ce compte')).not.toBeInTheDocument();
+  });
+
+  it('liste les caissiers depuis la section de gestion dédiée', async () => {
+    vi.mocked(api.getCaissiers).mockResolvedValue([
+      {
+        id: 4,
+        prenom: 'Nadia',
+        nom: 'Malonga',
+        societe: 'SmartCaisse',
+        isActive: true,
+        hasAccount: false,
+      },
+    ]);
+    renderAdminPage();
+    const user = await connecter();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Gestion des caissiers' })
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Gestion des caissiers' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Nadia Malonga')).toBeInTheDocument();
+    expect(screen.getByText('SmartCaisse')).toBeInTheDocument();
+    expect(screen.getByText('Sans compte')).toBeInTheDocument();
+  });
+
+  it('préremplit le formulaire de modification d’un caissier', async () => {
+    vi.mocked(api.getCaissiers).mockResolvedValue([
+      {
+        id: 4,
+        prenom: 'Nadia',
+        nom: 'Malonga',
+        societe: 'SmartCaisse',
+        isActive: true,
+        hasAccount: false,
+      },
+    ]);
+    renderAdminPage();
+    const user = await connecter();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Gestion des caissiers' })
+    );
+    await user.click(await screen.findByTitle('Modifier ce caissier'));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Modifier le caissier' })
+    ).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Nadia')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Malonga')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('SmartCaisse')).toBeInTheDocument();
+  });
+
+  it('ouvre un formulaire prérempli pour un compte caissier, sans statut ni mot de passe', async () => {
+    vi.mocked(api.getComptes).mockResolvedValue([
+      ...comptes,
+      {
+        id: 2,
+        nom: 'Nadia Malonga',
+        prenom: 'Nadia',
+        email: 'nadia@siat.cg',
+        societe: 'SmartCaisse',
+        role: 'Caissière',
+        statut: 'actif',
+      },
+    ]);
+    renderAdminPage();
+    const user = await connecter();
+
+    await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
+    const boutonsModifier = screen.getAllByTitle('Modifier ce compte');
+    await user.click(boutonsModifier[1]);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Modifier le profil caissier' })
+    ).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Nadia')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Malonga')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('SmartCaisse')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('nadia@siat.cg')).toBeInTheDocument();
+    expect(screen.queryByText('Statut')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Nouveau mot de passe (optionnel)')
+    ).not.toBeInTheDocument();
+  });
+
+  it('propose les bénéficiaires et les caissiers dans le sélecteur de profil', async () => {
+    vi.mocked(api.getBeneficiairesNonLies).mockResolvedValue([
+      { id: 1, first_name: 'Jane', last_name: 'Doe' },
+    ]);
+    vi.mocked(api.getCaissiersNonLies).mockResolvedValue([
+      {
+        id: 4,
+        prenom: 'Nadia',
+        nom: 'Malonga',
+        societe: 'SmartCaisse',
+        isActive: true,
+        hasAccount: false,
+      },
+    ]);
+    renderAdminPage();
+    const user = await connecter();
+
+    await user.click(screen.getByRole('button', { name: 'Création de compte' }));
+    await screen.findByRole('heading', { name: "Création d'un Compte" });
+
+    await user.click(screen.getByRole('button', { name: 'Bénéficiaire (admin)' }));
+    await user.click(await screen.findByRole('option', { name: 'Caissier' }));
+
+    await user.click(screen.getByRole('button', { name: 'Sélectionner un profil' }));
+    expect(
+      await screen.findByRole('option', { name: 'Nadia Malonga' })
+    ).toBeInTheDocument();
   });
 
   it('ne réaffiche pas un ancien popup après déconnexion puis reconnexion', async () => {
