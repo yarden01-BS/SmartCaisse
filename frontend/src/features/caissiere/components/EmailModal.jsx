@@ -1,11 +1,30 @@
 import { useState } from 'react';
 import { Mail, Send, X } from 'lucide-react';
+import Select from '../../../components/Select';
 
-export default function EmailModal({ objetParDefaut, nbTravailleurs, totaux, onClose }) {
+const FORMATS = [
+  { value: 'pdf', label: 'PDF (.pdf)' },
+  { value: 'excel', label: 'Excel (.xlsx / .csv)' },
+];
+
+export default function EmailModal({
+  objetParDefaut,
+  nbTravailleurs,
+  totaux,
+  format = 'pdf',
+  onFormatChange,
+  onClose,
+}) {
   const [destinataire, setDestinataire] = useState('');
   const [objet, setObjet] = useState(objetParDefaut);
+  const [formatLocal, setFormatLocal] = useState(format);
   const [enCours, setEnCours] = useState(false);
   const [confirmation, setConfirmation] = useState('');
+
+  const changerFormat = (valeur) => {
+    setFormatLocal(valeur);
+    onFormatChange?.(valeur);
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -13,8 +32,9 @@ export default function EmailModal({ objetParDefaut, nbTravailleurs, totaux, onC
     setEnCours(true);
     setTimeout(() => {
       setEnCours(false);
+      const libelleFormat = formatLocal === 'excel' ? 'Excel (.xlsx / .csv)' : 'PDF (.pdf)';
       setConfirmation(
-        `L'état financier détaillé par travailleur a bien été envoyé par courrier électronique à ${destinataire.trim()}.`
+        `Le tableau financier au format ${libelleFormat} a bien été transmis à ${destinataire.trim()}.`
       );
     }, 1200);
   };
@@ -59,6 +79,11 @@ export default function EmailModal({ objetParDefaut, nbTravailleurs, totaux, onC
               onChange={(e) => setObjet(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs text-slate-400 mb-1">Format du tableau</label>
+            <Select value={formatLocal} onChange={changerFormat} options={FORMATS} />
           </div>
 
           <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 text-xs space-y-2">

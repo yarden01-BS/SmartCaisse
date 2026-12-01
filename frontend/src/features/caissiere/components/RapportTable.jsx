@@ -1,22 +1,11 @@
-import { Printer } from 'lucide-react';
-
 export default function RapportTable({ lignes, totaux }) {
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
-      <div className="flex justify-between items-center flex-wrap gap-4">
-        <div>
-          <h3 className="text-lg font-bold">Relevé Nominatif des Travailleurs & Stagiaires</h3>
-          <p className="text-xs text-slate-400">
-            Détail de chaque employé ayant commandé sur la période sélectionnée
-          </p>
-        </div>
-        <button
-          onClick={() => window.print()}
-          className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-200 transition-colors cursor-pointer"
-        >
-          <Printer className="w-4 h-4" />
-          Imprimer / PDF État
-        </button>
+      <div>
+        <h3 className="text-lg font-bold">Relevé Nominatif des Travailleurs & Stagiaires</h3>
+        <p className="text-xs text-slate-400">
+          Détail de chaque employé ayant commandé sur la période sélectionnée
+        </p>
       </div>
 
       {lignes.length === 0 ? (

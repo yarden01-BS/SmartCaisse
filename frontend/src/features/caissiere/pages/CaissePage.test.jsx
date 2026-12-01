@@ -7,7 +7,14 @@ import CaissePage from './CaissePage';
 
 vi.mock('../api', () => ({
   login: vi.fn(),
+  restoreSession: vi.fn(),
+  logout: vi.fn(),
   getBeneficiaires: vi.fn(),
+  getRapport: vi.fn(),
+  formaterRapport: vi.fn(() => ({
+    totaux: { nbBons: 0, ventes: 0, client: 0, siat: 0 },
+    lignes: [],
+  })),
   getTransaction: vi.fn(),
   annulerTransaction: vi.fn(),
 }));
@@ -15,6 +22,8 @@ vi.mock('../api', () => ({
 vi.mock('../hooks/useCommandes', () => ({
   default: vi.fn(() => ({
     commandes: [],
+    chargement: false,
+    erreur: '',
     ajouterCommande: vi.fn(),
     annulerAttenteBiometrie: vi.fn(),
     recharger: vi.fn(),
@@ -23,6 +32,8 @@ vi.mock('../hooks/useCommandes', () => ({
 
 describe('CaissePage', () => {
   beforeEach(() => {
+    vi.mocked(api.restoreSession).mockResolvedValue(null);
+    vi.mocked(api.logout).mockResolvedValue(undefined);
     vi.mocked(api.login).mockResolvedValue({ nom: 'Caissière Test' });
     vi.mocked(api.getBeneficiaires).mockResolvedValue([
       {
@@ -45,7 +56,7 @@ describe('CaissePage', () => {
     );
 
     await user.type(
-      screen.getByPlaceholderText('Ex: caissiere@smartcaisse.com'),
+      await screen.findByPlaceholderText('Ex: caissiere@smartcaisse.com'),
       'cashier@smartcaisse.com'
     );
     await user.type(screen.getByPlaceholderText('Mot de passe'), 'password123');
@@ -62,5 +73,26 @@ describe('CaissePage', () => {
       screen.getByRole('heading', { name: /Saisie d'une Commande/ })
     ).toBeInTheDocument();
     expect(screen.getAllByText(/Doe/).length).toBeGreaterThan(0);
+  });
+
+  it('restaure une session caissière existante', async () => {
+    vi.mocked(api.restoreSession).mockResolvedValue({
+      nom: 'Caissière Restaurée',
+      email: 'cashier@smartcaisse.com',
+      role: 'Caissière',
+      isActive: true,
+    });
+    render(
+      <MemoryRouter>
+        <CaissePage />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText(/Espace Caissière :/)
+    ).toBeInTheDocument();
+    expect(screen.getByText('Caissière Restaurée')).toBeInTheDocument();
+    expect(api.login).not.toHaveBeenCalled();
+    expect(api.getBeneficiaires).toHaveBeenCalledTimes(1);
   });
 });

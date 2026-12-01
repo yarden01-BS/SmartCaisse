@@ -1,52 +1,88 @@
-import { FileText, Receipt } from 'lucide-react';
+import { FileText, Printer, Receipt } from 'lucide-react';
+import { libelleStatutBiometrique } from '../utils';
 
-export default function HistoriqueBons({ commandes, chargement, erreur, onOuvrirBon }) {
+export default function HistoriqueBons({
+  commandes,
+  chargement,
+  erreur,
+  onOuvrirBon,
+  onImprimerBon,
+}) {
   return (
-    <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 flex flex-col max-h-[750px]">
-      <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-        <Receipt className="w-5 h-5 text-blue-400" />
-        Bons de commande validés
+    <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 flex flex-col">
+      <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+        <Receipt className="w-5 h-5 text-emerald-400" />
+        Bons de Commande Récents
       </h2>
-      <span className="text-xs text-slate-400 mb-3">{commandes.length} bon(s) enregistré(s)</span>
 
-      {erreur && <p className="text-xs text-red-400 mb-3">{erreur}</p>}
-      {chargement && <p className="text-xs text-slate-400 mb-3">Chargement des bons...</p>}
-
-      <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-        {!chargement && commandes.length === 0 && !erreur && (
-          <p className="text-xs text-slate-500 italic text-center py-6">
-            Aucun bon enregistré pour ce caissier.
+      <div className="space-y-3 overflow-y-auto max-h-[600px] pr-1">
+        {chargement && (
+          <p className="text-center text-slate-500 text-sm py-8">
+            Chargement des bons depuis l'API...
           </p>
         )}
-        {commandes.map((cmd) => (
+        {erreur && (
+          <p className="text-center text-red-400 text-xs py-4">{erreur}</p>
+        )}
+        {!chargement && !erreur && commandes.length === 0 && (
+          <p className="text-center text-slate-500 text-sm py-8">
+            Aucun bon enregistré pour cette caissière.
+          </p>
+        )}
+        {commandes.map((bon) => (
           <div
-            key={cmd.id}
-            className="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col gap-2.5 text-xs"
+            key={bon.id ?? bon.numBon}
+            className="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col gap-2"
           >
-            <div className="flex justify-between items-center text-slate-400">
-              <strong className="text-white text-sm">Bon #{cmd.numBon}</strong>
-              <span>{cmd.date}</span>
-            </div>
-            <div>
-              <strong className="text-white text-sm">{cmd.client.nom}</strong>{' '}
-              <span className="text-slate-400">
-                ({cmd.client.matricule} • {cmd.client.statut})
-              </span>
-            </div>
-            <div className="border-t border-slate-800 pt-2 flex justify-between font-semibold text-white">
-              <span>Total : {cmd.prixTotal.toLocaleString()} F</span>
-              <span className="text-amber-400">Client : {cmd.partClient.toLocaleString()} F</span>
-              <span className="text-sky-400">SIAT : {cmd.partEntreprise.toLocaleString()} F</span>
+            <div className="flex justify-between items-start gap-2">
+              <div>
+                <span className="text-sm font-bold text-white">
+                  Bon N°{bon.numBon} — {bon.client.nom}
+                </span>
+                <span className="block text-xs text-slate-400">
+                  {bon.client.matricule} • {bon.client.service} • {bon.date}
+                </span>
+              </div>
+              <strong className="text-sm font-mono text-emerald-400">
+                {bon.prixTotal.toLocaleString()} FCFA
+              </strong>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onOuvrirBon(cmd)}
-              className="mt-1 w-full flex items-center justify-center gap-1.5 bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white border border-blue-500/40 py-2 rounded-lg transition-colors cursor-pointer font-medium"
-            >
-              <FileText className="w-4 h-4" />
-              Afficher / Imprimer le Bon PDF
-            </button>
+            <div className="flex justify-between text-xs text-slate-400 pt-1 border-t border-slate-900">
+              <span>SIAT : {bon.partEntreprise.toLocaleString()} FCFA</span>
+              <span>Client : {bon.partClient.toLocaleString()} FCFA</span>
+            </div>
+
+            {bon.fingerStatus && (
+              <span
+                className={`self-start px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                  bon.fingerStatus === 'validated'
+                    ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
+                    : 'bg-amber-500/10 border border-amber-500/30 text-amber-300'
+                }`}
+              >
+                {libelleStatutBiometrique(bon.fingerStatus)}
+              </span>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => onOuvrirBon(bon)}
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-300 flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                Aperçu
+              </button>
+              <button
+                type="button"
+                onClick={() => onImprimerBon(bon)}
+                className="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-xs font-semibold text-blue-300 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Imprimer PDF
+              </button>
+            </div>
           </div>
         ))}
       </div>

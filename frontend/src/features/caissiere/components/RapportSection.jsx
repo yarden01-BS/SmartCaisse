@@ -1,99 +1,91 @@
-import { useEffect, useState } from 'react';
-import { Mail } from 'lucide-react';
-import { formaterRapport, getRapport } from '../api';
-import { aujourdhuiStr, moisActuelStr } from '../utils';
-import RapportTable from './RapportTable';
-import RapportChart from './RapportChart';
+import { FileSpreadsheet, Mail, PieChart, Printer } from 'lucide-react';
+import {
+  imprimerTableauTable,
+  telechargerTableauExcel,
+} from '../utils';
 import EmailModal from './EmailModal';
+import RapportChart from './RapportChart';
+import RapportTable from './RapportTable';
 
-export default function RapportSection() {
-  const [periode, setPeriode] = useState('jour');
-  const [rapport, setRapport] = useState(null);
-  const [periodeChargee, setPeriodeChargee] = useState(null);
-  const [erreur, setErreur] = useState('');
-  const [showEmail, setShowEmail] = useState(false);
-
-  const chargement = periodeChargee !== periode;
-
-  useEffect(() => {
-    let actif = true;
-
-    getRapport(periode)
-      .then((donnees) => {
-        if (!actif) return;
-        setRapport(donnees);
-        setPeriodeChargee(periode);
-        setErreur('');
-      })
-      .catch((error) => {
-        if (actif) setErreur(error.message);
-      });
-
-    return () => {
-      actif = false;
-    };
-  }, [periode]);
-
-  const { totaux, lignes } = formaterRapport(rapport);
-
-  const libellePeriode =
-    periode === 'jour' ? `Journée du ${aujourdhuiStr}` : `Mois de ${moisActuelStr}`;
-
-  const kpis = [
-    { label: 'Commandes Validées', valeur: totaux.nbBons, couleur: 'text-white', note: 'Bons signés par caméra' },
-    { label: 'Montant Total Ventes', valeur: `${totaux.ventes.toLocaleString()} FCFA`, couleur: 'text-blue-400', note: 'Total général de la période' },
-    { label: 'Part Payée par Clients', valeur: `${totaux.client.toLocaleString()} FCFA`, couleur: 'text-amber-400', note: 'Cumul à charge des travailleurs' },
-    { label: 'Part Entreprise (SIAT)', valeur: `${totaux.siat.toLocaleString()} FCFA`, couleur: 'text-sky-400', note: 'Cumul subventionné par SIAT' },
-  ];
+export default function RapportSection({
+  rapport,
+  showEmail,
+  onOuvrirEmail,
+  onFermerEmail,
+}) {
+  const { periode, lignes, totaux, libellePeriode, chargement, erreur, setPeriode } = rapport;
 
   return (
-    <main className="flex-1 p-6 space-y-6">
+    <main className="flex-1 p-6 max-w-7xl mx-auto w-full space-y-6">
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h2 className="text-xl font-bold">État Financier & Consommation par Travailleur</h2>
-          <p className="text-sm text-slate-400">
-            Détail nominal par employé et cumul global (Plafond SIAT : 1 000 FCFA)
+          <h2 className="text-xl font-bold flex items-center gap-2">
+            <PieChart className="w-5 h-5 text-blue-400" />
+            État Financier & Consommation
+          </h2>
+          <p className="text-xs text-slate-400 mt-1">
+            Période active : {libellePeriode}
           </p>
-          {chargement && <p className="text-xs text-slate-400 mt-2">Chargement du rapport...</p>}
-          {erreur && <p className="text-xs text-red-400 mt-2">{erreur}</p>}
+          {chargement && <p className="text-xs text-slate-400 mt-1">Chargement du rapport...</p>}
+          {erreur && <p className="text-xs text-red-400 mt-1">{erreur}</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
-            {[
-              { id: 'jour', label: `Journalier (${aujourdhuiStr})` },
-              { id: 'mois', label: `Mensuel (${moisActuelStr})` },
-            ].map(({ id, label }) => (
-              <button
-                key={id}
-                onClick={() => {
-                  setErreur('');
-                  setPeriode(id);
-                }}
-                className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  periode === id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: 'jour', label: 'Jour' },
+            { id: 'mois', label: 'Mois' },
+          ].map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setPeriode(id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                periode === id
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-slate-950 text-slate-400 border border-slate-800'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
           <button
-            onClick={() => setShowEmail(true)}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+            type="button"
+            onClick={() => imprimerTableauTable(lignes, totaux, periode)}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white flex items-center gap-1.5 cursor-pointer"
           >
-            <Mail className="w-4 h-4" />
-            Envoyer par courrier électronique
+            <Printer className="w-3.5 h-3.5" />
+            PDF Tableau
+          </button>
+          <button
+            type="button"
+            onClick={() => telechargerTableauExcel(lignes, totaux, periode)}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 cursor-pointer"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            Excel (CSV)
+          </button>
+          <button
+            type="button"
+            onClick={onOuvrirEmail}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1.5 cursor-pointer"
+          >
+            <Mail className="w-3.5 h-3.5" />
+            Envoyer E-mail
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((k) => (
-          <div key={k.label} className="bg-slate-900 border border-slate-800 rounded-3xl p-6">
-            <span className="text-xs text-slate-400 block mb-1">{k.label}</span>
-            <strong className={`text-3xl font-extrabold ${k.couleur}`}>{k.valeur}</strong>
-            <span className="block text-xs text-slate-500 mt-2">{k.note}</span>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {[
+          { label: 'Total Consommé', valeur: totaux.ventes, classe: 'text-white' },
+          { label: 'Part Clients', valeur: totaux.client, classe: 'text-amber-400' },
+          { label: 'Subvention SIAT', valeur: totaux.siat, classe: 'text-sky-400' },
+        ].map(({ label, valeur, classe }) => (
+          <div key={label} className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+            <span className="text-xs text-slate-400">{label}</span>
+            <div className={`text-xl font-bold font-mono mt-1 ${classe}`}>
+              {(valeur || 0).toLocaleString()} FCFA
+            </div>
           </div>
         ))}
       </div>
@@ -106,7 +98,7 @@ export default function RapportSection() {
           objetParDefaut={`État Financier SmartCaisse SIAT — ${libellePeriode}`}
           nbTravailleurs={lignes.length}
           totaux={totaux}
-          onClose={() => setShowEmail(false)}
+          onClose={onFermerEmail}
         />
       )}
     </main>

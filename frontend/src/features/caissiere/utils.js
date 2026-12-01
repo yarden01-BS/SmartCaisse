@@ -11,9 +11,22 @@ export function calculerRepartitionSiat(montantTotal) {
   return { partEntreprise, partClient };
 }
 
+export function libelleStatutBiometrique(statut) {
+  return {
+    enrolling: '⏳ En attente du capteur',
+    validated: '✔ Empreinte validée',
+    failed: '✖ Échec biométrique',
+    cancelled: 'Annulée',
+  }[statut] || '';
+}
+
 export function imprimerBonPdf(bon, caissiereNom = bon.caissiereNom || '') {
-  const fenetre = window.open("", "_blank", "width=450,height=650");
+  const fenetre = window.open('', '_blank', 'width=450,height=650');
   if (!fenetre) return;
+  const libelleBiometrie =
+    bon.fingerStatus === 'validated'
+      ? '✔ VALIDÉ PAR EMPREINTE DIGITALE'
+      : `STATUT BIOMÉTRIQUE : ${bon.fingerStatus || 'en attente'}`;
   fenetre.document.write(`
     <html>
       <head>
@@ -41,7 +54,118 @@ export function imprimerBonPdf(bon, caissiereNom = bon.caissiereNom || '') {
         <div class="row total"><span>MONTANT TOTAL :</span><span>${bon.prixTotal.toLocaleString()} FCFA</span></div>
         <div class="row"><span>Part Subventionnée (SIAT) :</span><strong>${bon.partEntreprise.toLocaleString()} FCFA</strong></div>
         <div class="row"><span>Part Payée par le Client :</span><strong>${bon.partClient.toLocaleString()} FCFA</strong></div>
-        <div class="badge">✔ VALIDÉ PAR RECONNAISSANCE FACIALE</div>
+        <div class="badge">${libelleBiometrie}</div>
+        <script>window.onload = function() { window.print(); }</script>
+      </body>
+    </html>
+  `);
+  fenetre.document.close();
+}
+
+function nettoyerCsv(valeur) {
+  return `"${String(valeur ?? '').replace(/"/g, '""')}"`;
+}
+
+export function telechargerTableauExcel(lignes, totaux, periode) {
+  const entetes = [
+    'Matricule',
+    'Nom du Travailleur',
+    'Statut',
+    'Service',
+    'Nb Bons',
+    'Total Consomme (FCFA)',
+    'Part Client (FCFA)',
+    'Subvention SIAT (FCFA)',
+  ];
+  const corps = lignes.map((ligne) =>
+    [
+      ligne.matricule,
+      ligne.nom,
+      ligne.statut,
+      ligne.service,
+      ligne.nbBons,
+      ligne.total,
+      ligne.client,
+      ligne.siat,
+    ].map(nettoyerCsv)
+  );
+  const ligneTotal = [
+    `TOTAL GENERAL (${periode === 'jour' ? 'JOURNEE' : 'MOIS'})`,
+    '',
+    '',
+    '',
+    totaux.nbBons,
+    totaux.ventes,
+    totaux.client,
+    totaux.siat,
+  ].map(nettoyerCsv);
+  const contenuCsv =
+    '\uFEFF' + [entetes.map(nettoyerCsv), ...corps, ligneTotal].map((row) => row.join(';')).join('\n');
+  const url = URL.createObjectURL(new Blob([contenuCsv], { type: 'text/csv;charset=utf-8;' }));
+  const lien = document.createElement('a');
+  lien.href = url;
+  lien.download = `Tableau_Financier_SIAT_${periode === 'jour' ? aujourdhuiStr : moisActuelStr}.csv`;
+  lien.click();
+  URL.revokeObjectURL(url);
+}
+
+export function imprimerTableauTable(lignes, totaux, periode) {
+  const corps = lignes
+    .map(
+      (ligne) => `
+        <tr>
+          <td>${ligne.matricule}</td>
+          <td>${ligne.nom}</td>
+          <td>${ligne.statut} • ${ligne.service}</td>
+          <td>${ligne.nbBons}</td>
+          <td>${ligne.total.toLocaleString()} FCFA</td>
+          <td>${ligne.client.toLocaleString()} FCFA</td>
+          <td>${ligne.siat.toLocaleString()} FCFA</td>
+        </tr>`
+    )
+    .join('');
+  const periodeLibelle = periode === 'jour' ? 'JOURNÉE' : 'MOIS';
+  const fenetre = window.open('', '_blank', 'width=900,height=650');
+  if (!fenetre) return;
+  fenetre.document.write(`
+    <html>
+      <head>
+        <title>Tableau_Financier_SIAT_${periode === 'jour' ? aujourdhuiStr : moisActuelStr}</title>
+        <style>
+          @page { margin: 16mm; }
+          body { font-family: Arial, sans-serif; padding: 0; color: #0f172a; margin: 0; }
+          table { width: 100%; border-collapse: collapse; font-size: 13px; }
+          th { background-color: #f1f5f9; padding: 10px 8px; border: 1px solid #cbd5e1; text-align: left; }
+          td { padding: 10px 8px; border: 1px solid #cbd5e1; }
+          tfoot td { background-color: #e2e8f0; font-weight: bold; padding: 10px 8px; border: 1px solid #94a3b8; }
+        </style>
+      </head>
+      <body>
+        <table>
+          <thead>
+            <tr>
+              <th>Matricule</th>
+              <th>Nom du Travailleur</th>
+              <th>Statut / Service</th>
+              <th>Nb Bons</th>
+              <th>Total Consommé</th>
+              <th>Part Client</th>
+              <th>Subvention SIAT</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${corps || '<tr><td colspan="7" style="text-align:center;">Aucune donnée</td></tr>'}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3">TOTAL GÉNÉRAL (${periodeLibelle})</td>
+              <td>${totaux.nbBons}</td>
+              <td>${totaux.ventes.toLocaleString()} FCFA</td>
+              <td>${totaux.client.toLocaleString()} FCFA</td>
+              <td>${totaux.siat.toLocaleString()} FCFA</td>
+            </tr>
+          </tfoot>
+        </table>
         <script>window.onload = function() { window.print(); }</script>
       </body>
     </html>

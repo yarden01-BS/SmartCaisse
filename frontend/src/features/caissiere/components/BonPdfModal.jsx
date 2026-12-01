@@ -68,7 +68,9 @@ export default function BonPdfModal({ bon, caissiereNom, onClose }) {
           </div>
 
           <div className="mt-3 p-2 bg-emerald-50 border border-emerald-300 text-emerald-800 text-center font-bold rounded-lg text-[10px]">
-            ✔ SIGNÉ PAR RECONNAISSANCE FACIALE
+            {bon.fingerStatus === 'validated'
+              ? '✔ SIGNÉ PAR EMPREINTE DIGITALE'
+              : `STATUT BIOMÉTRIQUE : ${bon.fingerStatus || 'en attente'}`}
           </div>
         </div>
 
