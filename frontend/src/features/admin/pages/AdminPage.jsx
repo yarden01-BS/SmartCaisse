@@ -37,6 +37,8 @@ export default function AdminPage() {
   const [dialog, setDialog] = useState(DIALOG_FERME);
   const [enrolementOuvert, setEnrolementOuvert] = useState(false);
   const [profilRetour, setProfilRetour] = useState('profil');
+  const [creationCaissierOuverte, setCreationCaissierOuverte] = useState(false);
+  const [creationBeneficiaireOuverte, setCreationBeneficiaireOuverte] = useState(false);
 
   const afficherDialog = useCallback((type, titre, message) => {
     setDialog({ ouvert: true, type, titre, message });
@@ -65,6 +67,8 @@ export default function AdminPage() {
     setEditCompte(null);
     setEditCaissier(null);
     setEditBeneficiaire(null);
+    setCreationCaissierOuverte(false);
+    setCreationBeneficiaireOuverte(false);
     await logout();
   }, [logout]);
 
@@ -120,6 +124,7 @@ export default function AdminPage() {
 
   const handleCreerCaissier = async (values) => {
     if (await gestionCaissiers.ajouterCaissier(values)) {
+      setCreationCaissierOuverte(false);
       setSousPage('caissiers-liste');
     }
   };
@@ -169,6 +174,7 @@ export default function AdminPage() {
   const handleAjouterBeneficiaire = async (values) => {
     const nouveau = await gestionBeneficiaires.ajouterBeneficiaire(values);
     if (!nouveau) return;
+    setCreationBeneficiaireOuverte(false);
     // La fiche reste en attente et l'enrôlement biométrique démarre aussitôt,
     // sans ressaisir les informations.
     setSousPage('beneficiaires-en-attente');
@@ -233,20 +239,11 @@ export default function AdminPage() {
           {sousPage === 'caissiers-liste' && (
             <CaissiersListSection
               caissiers={gestionCaissiers.caissiers}
-              onAjouter={() => setSousPage('caissiers-creer')}
+              onAjouter={() => setCreationCaissierOuverte(true)}
               onModifier={ouvrirModificationCaissier}
               onSupprimer={handleSupprimerCaissier}
               chargement={gestionCaissiers.chargement}
             />
-          )}
-
-          {sousPage === 'caissiers-creer' && (
-            <div className="max-w-3xl mx-auto">
-              <CaissierForm
-                onSoumettre={handleCreerCaissier}
-                onAnnuler={() => setSousPage('caissiers-liste')}
-              />
-            </div>
           )}
 
           {sousPage === 'caissiers-modifier' && editCaissier && (
@@ -282,19 +279,10 @@ export default function AdminPage() {
             />
           )}
 
-          {sousPage === 'beneficiaires-creer' && (
-            <div className="max-w-3xl mx-auto">
-              <BeneficiaireForm
-                onSoumettre={handleAjouterBeneficiaire}
-                onAnnuler={() => setSousPage('beneficiaires-liste')}
-              />
-            </div>
-          )}
-
           {sousPage === 'beneficiaires-liste' && (
             <BeneficiairesListe
               beneficiaires={gestionBeneficiaires.beneficiaires}
-              onAjouter={() => setSousPage('beneficiaires-creer')}
+              onAjouter={() => setCreationBeneficiaireOuverte(true)}
               onModifier={ouvrirModificationBeneficiaire}
               onSuspendre={gestionBeneficiaires.suspendreBeneficiaire}
               onReactiver={gestionBeneficiaires.reactiverBeneficiaire}
@@ -368,6 +356,26 @@ export default function AdminPage() {
           onDemarrer={() => enrolement.demarrer(enrolement.etat.beneficiaire)}
           onReessayer={() => enrolement.preparer(enrolement.etat.beneficiaire)}
         />
+      )}
+      {creationCaissierOuverte && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="w-full max-w-3xl">
+            <CaissierForm
+              onSoumettre={handleCreerCaissier}
+              onAnnuler={() => setCreationCaissierOuverte(false)}
+            />
+          </div>
+        </div>
+      )}
+      {creationBeneficiaireOuverte && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="w-full max-w-3xl">
+            <BeneficiaireForm
+              onSoumettre={handleAjouterBeneficiaire}
+              onAnnuler={() => setCreationBeneficiaireOuverte(false)}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

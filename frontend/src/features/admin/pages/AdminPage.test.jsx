@@ -224,7 +224,10 @@ describe('AdminPage', () => {
 
     await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
     await user.click(
-      screen.getByRole('button', { name: 'Créer un nouveau bénéficiaire' })
+      screen.getByRole('button', { name: 'Gestion des bénéficiaires' })
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Nouveau bénéficiaire' })
     );
 
     await user.type(screen.getByPlaceholderText('Ex: SA7206'), 'SA7206');
@@ -275,7 +278,10 @@ describe('AdminPage', () => {
 
     await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
     await user.click(
-      screen.getByRole('button', { name: 'Créer un nouveau bénéficiaire' })
+      screen.getByRole('button', { name: 'Gestion des bénéficiaires' })
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Nouveau bénéficiaire' })
     );
     await user.type(screen.getByPlaceholderText('Ex: SA7206'), 'SA7206');
     await user.type(screen.getByPlaceholderText('Ex: Makosso'), 'Doe');
@@ -303,7 +309,7 @@ describe('AdminPage', () => {
 
     await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
     await user.click(
-      screen.getByRole('button', { name: 'Bénéficiaires validés' })
+      screen.getByRole('button', { name: 'Gestion des bénéficiaires' })
     );
     await screen.findByRole('heading', { name: 'Liste des bénéficiaires validés' });
 
@@ -380,11 +386,11 @@ describe('AdminPage', () => {
     const user = await connecter();
 
     await user.click(
-      screen.getByRole('button', { name: 'Gestion des caissiers' })
+      screen.getByRole('button', { name: 'Gestion caissière' })
     );
 
     expect(
-      await screen.findByRole('heading', { name: 'Gestion des caissiers' })
+      await screen.findByRole('heading', { name: 'Gestion caissière' })
     ).toBeInTheDocument();
     expect(screen.getByText('Nadia Malonga')).toBeInTheDocument();
     expect(screen.getByText('SmartCaisse')).toBeInTheDocument();
@@ -406,7 +412,7 @@ describe('AdminPage', () => {
     const user = await connecter();
 
     await user.click(
-      screen.getByRole('button', { name: 'Gestion des caissiers' })
+      screen.getByRole('button', { name: 'Gestion caissière' })
     );
     await user.click(await screen.findByTitle('Modifier ce caissier'));
 

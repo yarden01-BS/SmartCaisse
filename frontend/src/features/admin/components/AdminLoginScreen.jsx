@@ -26,7 +26,7 @@ export default function AdminLoginScreen({ onLogin }) {
     <div className="min-h-screen bg-slate-950 text-white flex flex-col">
       <header className="bg-slate-900 border-b border-slate-800 px-6 py-4 flex justify-between items-center">
         <span className="text-lg font-bold text-emerald-400">
-          SmartCaisse | Connexion Administrateur
+          SmartCaisse
         </span>
         <button
           onClick={() => navigate('/')}

@@ -11,7 +11,7 @@ export default function CaissiersListSection({
     <div className="space-y-6 max-w-5xl mx-auto">
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h2 className="text-xl font-bold mb-1">Gestion des caissiers</h2>
+          <h2 className="text-xl font-bold mb-1">Gestion caissière</h2>
           <p className="text-xs text-slate-400">
             {caissiers.length} caissier{caissiers.length > 1 ? 's' : ''} enregistré
             {caissiers.length > 1 ? 's' : ''}

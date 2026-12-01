@@ -4,10 +4,10 @@ export default function AdminHeader({ adminUser, onLogout }) {
   return (
     <header className="bg-slate-900 border-b border-slate-800 px-6 py-4 flex flex-wrap justify-between items-center gap-4">
       <div className="flex items-center gap-3">
-        <span className="text-lg font-bold text-emerald-400">SmartCaisse Admin</span>
+        <span className="text-lg font-bold text-emerald-400">SmartCaisse</span>
         <span className="text-slate-600">|</span>
         <span className="text-sm text-slate-300">
-          Session : <strong className="text-white">{adminUser.email}</strong>
+          Session : <strong className="text-white">Admin</strong>
         </span>
       </div>
 
