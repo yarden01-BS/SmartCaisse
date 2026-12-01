@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -330,12 +330,14 @@ describe('AdminPage', () => {
     await screen.findByRole('heading', { name: 'Comptes Utilisateurs' });
     await user.click(screen.getByTitle('Modifier ce compte'));
 
+    const popup = await screen.findByRole('dialog');
     expect(
-      await screen.findByRole('heading', { name: 'Modifier mon profil' })
+      within(popup).getByRole('heading', { name: 'Modifier mon profil' })
     ).toBeInTheDocument();
+    expect(within(popup).getAllByRole('textbox')).toHaveLength(6);
     expect(screen.queryByText('Modifier le Compte')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(within(popup).getByRole('button', { name: 'Annuler' }));
     expect(
       await screen.findByRole('heading', { name: 'Comptes Utilisateurs' })
     ).toBeInTheDocument();
@@ -393,8 +395,11 @@ describe('AdminPage', () => {
       await screen.findByRole('heading', { name: 'Gestion caissière' })
     ).toBeInTheDocument();
     expect(screen.getByText('Nadia Malonga')).toBeInTheDocument();
-    expect(screen.getByText('SmartCaisse')).toBeInTheDocument();
-    expect(screen.getByText('Sans compte')).toBeInTheDocument();
+    const carteCaissier = screen
+      .getByText('Nadia Malonga')
+      .closest('div.rounded-3xl');
+    expect(within(carteCaissier).getByText('SmartCaisse')).toBeInTheDocument();
+    expect(within(carteCaissier).getByText('Sans compte')).toBeInTheDocument();
   });
 
   it('préremplit le formulaire de modification d’un caissier', async () => {
@@ -416,12 +421,45 @@ describe('AdminPage', () => {
     );
     await user.click(await screen.findByTitle('Modifier ce caissier'));
 
+    const popup = await screen.findByRole('dialog');
     expect(
-      await screen.findByRole('heading', { name: 'Modifier le caissier' })
+      within(popup).getByRole('heading', { name: 'Modifier le caissier' })
     ).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Nadia')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Malonga')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('SmartCaisse')).toBeInTheDocument();
+    expect(within(popup).getByDisplayValue('Nadia')).toBeInTheDocument();
+    expect(within(popup).getByDisplayValue('Malonga')).toBeInTheDocument();
+    expect(within(popup).getByDisplayValue('SmartCaisse')).toBeInTheDocument();
+
+    await user.click(within(popup).getByRole('button', { name: 'Annuler' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Gestion caissière' })
+    ).toBeInTheDocument();
+  });
+
+  it('ouvre la création d’un caissier dans un popup avec un bouton Annuler', async () => {
+    vi.mocked(api.getCaissiers).mockResolvedValue([]);
+    renderAdminPage();
+    const user = await connecter();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Gestion caissière' })
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Nouveau caissier' })
+    );
+
+    const popup = await screen.findByRole('dialog');
+    expect(
+      within(popup).getByRole('heading', { name: 'Créer un nouveau caissier' })
+    ).toBeInTheDocument();
+
+    await user.click(within(popup).getByRole('button', { name: 'Annuler' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Gestion caissière' })
+    ).toBeInTheDocument();
   });
 
   it('ouvre un formulaire prérempli pour un compte caissier, sans statut ni mot de passe', async () => {
@@ -444,17 +482,25 @@ describe('AdminPage', () => {
     const boutonsModifier = screen.getAllByTitle('Modifier ce compte');
     await user.click(boutonsModifier[1]);
 
+    const popup = await screen.findByRole('dialog');
     expect(
-      await screen.findByRole('heading', { name: 'Modifier le profil caissier' })
+      within(popup).getByRole('heading', { name: 'Modifier le profil caissier' })
     ).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Nadia')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Malonga')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('SmartCaisse')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('nadia@siat.cg')).toBeInTheDocument();
-    expect(screen.queryByText('Statut')).not.toBeInTheDocument();
+    expect(within(popup).getByDisplayValue('Nadia')).toBeInTheDocument();
+    expect(within(popup).getByDisplayValue('Malonga')).toBeInTheDocument();
+    expect(within(popup).getByDisplayValue('SmartCaisse')).toBeInTheDocument();
+    expect(within(popup).getByDisplayValue('nadia@siat.cg')).toBeInTheDocument();
+    expect(within(popup).queryByText('Statut')).not.toBeInTheDocument();
     expect(
-      screen.queryByText('Nouveau mot de passe (optionnel)')
+      within(popup).queryByText('Nouveau mot de passe (optionnel)')
     ).not.toBeInTheDocument();
+
+    await user.click(within(popup).getByRole('button', { name: 'Annuler' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Comptes Utilisateurs' })
+    ).toBeInTheDocument();
   });
 
   it('propose les bénéficiaires et les caissiers dans le sélecteur de profil', async () => {
@@ -475,7 +521,10 @@ describe('AdminPage', () => {
     const user = await connecter();
 
     await user.click(screen.getByRole('button', { name: 'Création de compte' }));
-    await screen.findByRole('heading', { name: "Création d'un Compte" });
+    expect(
+      await screen.findByRole('heading', { name: "Création d'un Compte" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Bénéficiaire (admin)' }));
     await user.click(await screen.findByRole('option', { name: 'Caissier' }));
@@ -483,6 +532,12 @@ describe('AdminPage', () => {
     await user.click(screen.getByRole('button', { name: 'Sélectionner un profil' }));
     expect(
       await screen.findByRole('option', { name: 'Nadia Malonga' })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+
+    expect(
+      screen.getByRole('heading', { name: 'Comptes Utilisateurs' })
     ).toBeInTheDocument();
   });
 
